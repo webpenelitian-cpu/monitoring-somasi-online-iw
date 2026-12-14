@@ -41,16 +41,7 @@
   const labelUnit = () => data().pengaturan.unit || (window.IDENTITAS_AKTIF || {}).perusahaan || 'Pemantauan somasi';
   terapkanIdentitas();
 
-  // ------------------------------------------------------------------ tema
-  function aturTema(t) {
-    if (t) document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;
-    try { if (t) localStorage.setItem('ms-tema', t); else localStorage.removeItem('ms-tema'); } catch { /* mode privat */ }
-  }
-  try { const t = localStorage.getItem('ms-tema'); if (t === 'gelap' || t === 'terang') aturTema(t); } catch { /* abaikan */ }
-  $('#btn-tema').addEventListener('click', () => {
-    const gelap = document.documentElement.dataset.tema === 'gelap' || (!document.documentElement.dataset.tema && matchMedia('(prefers-color-scheme: dark)').matches);
-    aturTema(gelap ? 'terang' : 'gelap');
-  });
+  // Tema terang/gelap: vendor/desain/tema.js (kunci simpan 'ms-tema', tombol #btn-tema, pintasan Alt+Shift+T).
 
   // ------------------------------------------------------------------ layar kunci
   let modeBuat = false;
@@ -203,6 +194,15 @@
     const b = $('#samping').classList.toggle('buka');
     $('#menu-btn').setAttribute('aria-expanded', String(b));
   });
+  // Menu samping (ponsel) dapat ditutup dengan Escape atau ketukan di luar panel (tombol Menu tertutup panelnya saat terbuka).
+  function tutupMenuSamping(fokus) {
+    if (!$('#samping').classList.contains('buka')) return;
+    $('#samping').classList.remove('buka'); $('#menu-btn').setAttribute('aria-expanded', 'false');
+    if (fokus) $('#menu-btn').focus();
+  }
+  // Saat sebuah <dialog> terbuka, Escape milik dialog itu (menutup dialog saja), bukan milik menu samping.
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) tutupMenuSamping(true); });
+  document.addEventListener('click', e => { if (!e.target.closest('#samping, #menu-btn')) tutupMenuSamping(false); });
 
   const HALAMAN = {
     ringkasan: () => pasang($('#isi'), T.ringkasan(data(), kini()) + window.ARSIP.ringkasanHtml(data(), kini())),
@@ -395,7 +395,7 @@
   /** Upload massal Excel: semua berkas digabung dalam SATU pratinjau (pencocokan antarbaris berlaku lintas berkas). */
   async function bacaExcel(daftar) {
     daftar = Array.from(daftar).slice(0, MAKS_MASSAL);
-    pasang($('#impor-hasil'), `<p class="pesan info" role="status">Membaca ${daftar.length} berkas…</p>`);
+    pasang($('#impor-hasil'), `<p class="ms-pesan info" role="status">Membaca ${daftar.length} berkas…</p>`);
     const hanya = $('#hanya-somasi').checked;
     st.lembar = []; st.galatImpor = [];
     for (const berkas of daftar) {
@@ -420,8 +420,8 @@
     for (const l of st.lembar.filter(x => x.pakai)) for (const r of l.catatan) baris.push(rencanaImpor(salin, r));
     st.imporBaris = baris;
     st.imporArsip = rencanaArsip();
-    const galat = st.galatImpor.length ? `<p class="pesan galat" role="alert">Dilewati: ${st.galatImpor.map(T.esc).join('; ')}</p>` : '';
-    pasang($('#impor-hasil'), galat + (st.lembar.length ? A().pratinjauHtml(st.imporArsip) + T.pratinjauImpor(baris, st.lembar) : '<p class="pesan galat" role="alert">Tidak ada baris yang dikenali. Pastikan ada judul kolom seperti “Nama Rekanan”/“Rekanan”, “Proyek”, “Nilai”.</p>'));
+    const galat = st.galatImpor.length ? `<p class="ms-pesan galat" role="alert">Dilewati: ${st.galatImpor.map(T.esc).join('; ')}</p>` : '';
+    pasang($('#impor-hasil'), galat + (st.lembar.length ? A().pratinjauHtml(st.imporArsip) + T.pratinjauImpor(baris, st.lembar) : '<p class="ms-pesan galat" role="alert">Tidak ada baris yang dikenali. Pastikan ada judul kolom seperti “Nama Rekanan”/“Rekanan”, “Proyek”, “Nilai”.</p>'));
     const tombol = $('[data-aksi="impor-terapkan"]'), nArsip = Object.values(st.imporArsip).flat().filter(b => ['baru', 'isi', 'perbarui'].includes(b.aksi)).length;
     if (tombol && nArsip) { tombol.disabled = false; tombol.textContent = tombol.textContent.replace(/\d+ perubahan/, m => (parseInt(m, 10) + nArsip) + ' perubahan'); }
   }
@@ -478,7 +478,7 @@
     const arsip = await terapkanArsip();
     st.imporBaris = null; st.lembar = [];
     await simpanSekarang();
-    pasang($('#impor-hasil'), `<p class="pesan ok" role="status">Impor selesai: ${n.baru} somasi baru, ${n.isi} dilengkapi${n.beda ? `, ${n.beda} selisih dicatat di keterangan untuk diperiksa` : ''}${arsip.length ? '; ' + arsip.join(', ') + ' diimpor/diperbarui' : ''}.</p>`);
+    pasang($('#impor-hasil'), `<p class="ms-pesan ok" role="status">Impor selesai: ${n.baru} somasi baru, ${n.isi} dilengkapi${n.beda ? `, ${n.beda} selisih dicatat di keterangan untuk diperiksa` : ''}${arsip.length ? '; ' + arsip.join(', ') + ' diimpor/diperbarui' : ''}.</p>`);
   }
 
   // ------------------------------------------------------------------ cadangan
@@ -496,7 +496,7 @@
     try {
       if (berkas.size > 30 * 1024 * 1024) throw new Error('Berkas cadangan terlalu besar.');
       st.pulih = { amplop: JSON.parse(await berkas.text()), nama: berkas.name };
-      bukaDialog('Pulihkan cadangan', `<form id="form-pulih" class="form" autocomplete="off"><p class="lebar pesan galat">Pemulihan MENGGANTI seluruh data saat ini dengan isi cadangan <b>${T.esc(berkas.name)}</b>.</p>
+      bukaDialog('Pulihkan cadangan', `<form id="form-pulih" class="form" autocomplete="off"><p class="lebar ms-pesan galat">Pemulihan MENGGANTI seluruh data saat ini dengan isi cadangan <b>${T.esc(berkas.name)}</b>.</p>
         <label class="lebar">Kata sandi brankas saat cadangan dibuat<input type="password" name="sandi" required autocomplete="off"></label></form>`,
         '<button type="button" class="btn" data-aksi="tutup-dialog">Batal</button><button type="submit" form="form-pulih" class="btn utama-btn">Pulihkan</button>');
     } catch (e) { alert('Pemulihan gagal: ' + (e.message || e)); }
@@ -515,7 +515,7 @@
   // Upload massal OCR: berkas masuk antrean, dibaca satu per satu di latar, lalu diverifikasi manusia SATU PER SATU.
   function kabarOcr(t, kelas) {
     const el = $('#ocr-kabar');
-    if (el) pasang(el, t ? (kelas ? `<p class="pesan ${kelas}" role="alert">${T.esc(t)}</p>` : `<p>${T.esc(t)}</p><div class="kemajuan"><i></i></div>`) : '');
+    if (el) pasang(el, t ? (kelas ? `<p class="ms-pesan ${kelas}" role="alert">${T.esc(t)}</p>` : `<p>${T.esc(t)}</p><div class="kemajuan" aria-busy="true"><i></i></div>`) : '');
   }
   function renderAntrian() {
     const el = $('#ocr-antrian');
@@ -579,13 +579,13 @@
   }
   /** Tombol Google Drive: token diminta langsung di dalam klik (jendela izin Google), lalu Picker, lalu unduh. */
   function ambilDrive(jenis) {
-    const kabar = jenis === 'excel' ? t => pasang($('#impor-hasil'), t ? `<p class="pesan info" role="status">${T.esc(t)}</p>` : '') : t => kabarOcr(t);
+    const kabar = jenis === 'excel' ? t => pasang($('#impor-hasil'), t ? `<p class="ms-pesan info" role="status">${T.esc(t)}</p>` : '') : t => kabarOcr(t);
     return window.DRIVE.ambil(jenis, kabar).then(berkas => {
       if (!berkas.length) { kabar(''); return null; }
       return jenis === 'excel' ? bacaExcel(berkas) : tambahAntrian(berkas);
     }).catch(e => {
       const pesan = /popup-blocked/.test(e && e.code) ? 'Jendela izin Google diblokir. Izinkan pop-up untuk situs ini.' : (e && e.message) || String(e);
-      if (jenis === 'excel') pasang($('#impor-hasil'), `<p class="pesan galat" role="alert">Google Drive: ${T.esc(pesan)}</p>`); else kabarOcr('Google Drive: ' + pesan, 'galat');
+      if (jenis === 'excel') pasang($('#impor-hasil'), `<p class="ms-pesan galat" role="alert">Google Drive: ${T.esc(pesan)}</p>`); else kabarOcr('Google Drive: ' + pesan, 'galat');
     });
   }
   async function pratinjau(berkas) {

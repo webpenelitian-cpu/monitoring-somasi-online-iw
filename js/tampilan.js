@@ -24,7 +24,7 @@ window.TAMPIL = (function () {
   function tabelPrioritas(daftar, kini, n) {
     const baris = daftar.filter(D.aktif).map(r => ({ r, ri: D.risiko(r, kini) }))
       .sort((a, b) => b.ri.skor - a.ri.skor || D.saldoTerbuka(b.r) - D.saldoTerbuka(a.r)).slice(0, n || 10);
-    if (!baris.length) return '<p>Tidak ada somasi aktif.</p>';
+    if (!baris.length) return '<p>Tidak ada somasi aktif. Tambah somasi lewat menu Daftar Somasi, atau isi lewat Impor Excel atau Impor Scan.</p>';
     return `<div class="tabel-bungkus"><table><thead><tr><th>Rekanan</th><th>Proyek</th><th>Tingkat</th><th class="angka">Saldo terbuka</th><th>Status</th><th>Risiko</th></tr></thead><tbody>
       ${baris.map(({ r, ri }) => `<tr><td><a href="#somasi/${esc(r.id)}">${esc(r.rekanan || r.asalSurat)}</a></td><td>${esc(r.proyek)}</td><td>${esc(r.tingkat)}</td>
       <td class="angka">${esc(D.rupiah(D.saldoTerbuka(r)))}</td><td><span class="lencana ${esc(r.status.split(' ')[0])}">${esc(r.status)}</span></td><td>${lencanaRisiko(ri)}</td></tr>`).join('')}
@@ -39,31 +39,31 @@ window.TAMPIL = (function () {
   function ringkasan(data, kini) {
     const s = D.ringkasan(data.somasi, kini);
     return `${kpi(s)}
-    <section class="kartu narasi" aria-labelledby="h-ne"><h2 id="h-ne" class="judul-orn">Ringkasan eksekutif</h2>${D.narasi(data.somasi, kini).map(p => `<p>${esc(p)}</p>`).join('')}</section>
+    <section class="ms-kartu narasi" aria-labelledby="h-ne"><h2 id="h-ne" class="judul-orn">Ringkasan eksekutif</h2>${D.narasi(data.somasi, kini).map(p => `<p>${esc(p)}</p>`).join('')}</section>
     <div class="grid-2">
-      <section class="kartu"><h2>Komposisi pembayaran</h2><div data-grafik="cincin"></div></section>
-      <section class="kartu"><h2>Saldo terbuka per proyek (5 terbesar)</h2><div data-grafik="proyek5"></div></section>
+      <section class="ms-kartu"><h2>Komposisi pembayaran</h2><div data-grafik="cincin"></div></section>
+      <section class="ms-kartu"><h2>Saldo terbuka per proyek (5 terbesar)</h2><div data-grafik="proyek5"></div></section>
     </div>
-    <section class="kartu"><h2 class="judul-orn">Prioritas penanganan</h2>${tabelPrioritas(data.somasi, kini, 8)}</section>
+    <section class="ms-kartu"><h2 class="judul-orn">Prioritas penanganan</h2>${tabelPrioritas(data.somasi, kini, 8)}</section>
     <section class="panel-biru"><h2>Rekomendasi tindak lanjut</h2>${daftarRekomendasi(D.rekomendasi(data.somasi, kini), 8)}
       <p class="bantu">Rekomendasi otomatis dari aturan pemantauan dan Pedoman Internal Surat Tanggapan Somasi; keputusan tetap pada pejabat berwenang.</p></section>`;
   }
 
   function grafik() {
     return `<div class="grid-2">
-      <section class="kartu"><h2>Somasi masuk per bulan</h2><div data-grafik="bulan"></div></section>
-      <section class="kartu"><h2>Matriks risiko (ISO 31000)</h2><div data-grafik="matriks"></div>
+      <section class="ms-kartu"><h2>Somasi masuk per bulan</h2><div data-grafik="bulan"></div></section>
+      <section class="ms-kartu"><h2>Matriks risiko (ISO 31000)</h2><div data-grafik="matriks"></div>
         <div class="legenda"><span><i class="l1"></i>Rendah 1–4</span><span><i class="l2"></i>Sedang 5–9</span><span><i class="l3"></i>Tinggi 10–14</span><span><i class="l4"></i>Sangat tinggi 15–25</span></div></section>
-      <section class="kartu"><h2>Saldo terbuka per tingkat somasi</h2><div data-grafik="tingkat"></div></section>
-      <section class="kartu"><h2>Jumlah somasi per status</h2><div data-grafik="status"></div></section>
-      <section class="kartu"><h2>Saldo terbuka per proyek</h2><div data-grafik="proyek"></div></section>
-      <section class="kartu"><h2>Somasi aktif per disposisi</h2><div data-grafik="disposisi"></div></section>
+      <section class="ms-kartu"><h2>Saldo terbuka per tingkat somasi</h2><div data-grafik="tingkat"></div></section>
+      <section class="ms-kartu"><h2>Jumlah somasi per status</h2><div data-grafik="status"></div></section>
+      <section class="ms-kartu"><h2>Saldo terbuka per proyek</h2><div data-grafik="proyek"></div></section>
+      <section class="ms-kartu"><h2>Somasi aktif per disposisi</h2><div data-grafik="disposisi"></div></section>
     </div>`;
   }
 
   function daftar(data, f) {
     const proyek = Array.from(new Set(data.somasi.map(r => r.proyek).filter(Boolean))).sort();
-    return `<section class="kartu">
+    return `<section class="ms-kartu">
       <div class="baris-btn tanpa-cetak"><button type="button" class="btn utama-btn" data-aksi="tambah">＋ Somasi baru</button>
         <a class="btn" href="#ocr">Dari scan (OCR)</a><a class="btn" href="#impor">Impor Excel</a><button type="button" class="btn" data-aksi="csv">Unduh CSV</button></div>
       <div class="saring" role="search"><label>Cari<input type="search" id="f-cari" value="${esc(f.cari)}" placeholder="rekanan, proyek, nomor surat…"></label>
@@ -83,7 +83,7 @@ window.TAMPIL = (function () {
       <td>${D.aktif(r) ? lencanaRisiko(D.risiko(r, kini)) : '—'}</td><td>${esc(r.pic)}</td></tr>`).join('');
     const total = baris.reduce((s, r) => s + D.saldoTerbuka(r), 0);
     return `<p class="bantu" role="status">${baris.length} somasi · saldo terbuka ${esc(D.rupiah(total))}</p>
-      <div class="tabel-bungkus"><table id="tbl-somasi"><thead><tr>${kepala}</tr></thead><tbody>${isi || '<tr><td colspan="10">Tidak ada data yang cocok.</td></tr>'}</tbody></table></div>`;
+      <div class="tabel-bungkus"><table id="tbl-somasi"><thead><tr>${kepala}</tr></thead><tbody>${isi || '<tr><td colspan="10">Tidak ada data yang cocok. Ubah atau hapus saringan, atau tambah somasi baru dengan tombol Somasi baru.</td></tr>'}</tbody></table></div>`;
   }
 
   function formSomasi(r) {
@@ -114,7 +114,7 @@ window.TAMPIL = (function () {
     const ri = D.risiko(r, kini);
     const tl = r.tindakLanjut.length ? `<ol class="linimasa">${r.tindakLanjut.map(t => `<li><b>${esc(t.tgl ? D.tglPanjang(t.tgl) : 'Tanpa tanggal')}</b>${t.noSurat ? ` · <small>${esc(t.noSurat)}</small>` : ''}<br>${esc(t.uraian)}</li>`).join('')}</ol>` : '<p>Belum ada tindak lanjut tercatat.</p>';
     const surat = r.surat.length ? `<ol class="linimasa">${r.surat.map((s, i) => `<li><b>Surat ${i + 1} · ${esc(s.tingkat)}</b> · ${esc(s.tgl ? D.tglPanjang(s.tgl) : 'tanpa tanggal')}${s.noSurat ? ` · <small>${esc(s.noSurat)}</small>` : ''}<br>${s.nilai ? 'Dituntut ' + esc(D.rupiah(s.nilai)) : ''}${s.tenggat ? ' · tenggat ' + esc(D.tglPanjang(s.tenggat)) : ''}${s.pengirim ? `<br><small>${esc(s.pengirim)}</small>` : ''}</li>`).join('')}</ol>` : '<p>Belum ada surat tercatat.</p>';
-    const verif = r.verifikasi ? `<div class="pesan verif-kotak" role="note"><b>Perlu verifikasi:</b> ${esc(r.verifikasi)}<p class="baris-btn"><button type="button" class="btn" data-aksi="tandai-terverifikasi" data-id="${esc(r.id)}">Tandai sudah diverifikasi</button></p></div>` : '';
+    const verif = r.verifikasi ? `<div class="ms-pesan verif-kotak" role="note"><b>Perlu verifikasi:</b> ${esc(r.verifikasi)}<p class="baris-btn"><button type="button" class="btn" data-aksi="tandai-terverifikasi" data-id="${esc(r.id)}">Tandai sudah diverifikasi</button></p></div>` : '';
     const baris = [['Pengirim', r.asalSurat], ['Proyek', r.proyek], ['Tingkat', r.tingkat], ['Perihal', r.perihal], ['Nomor surat', r.noSurat], ['No. agenda', r.noAgenda],
       ['Tanggal surat', D.tglPanjang(r.tglSurat)], ['Diterima', D.tglPanjang(r.tglTerima)], ['Tenggat tanggapan', D.tglPanjang(r.tenggat)], ['Nilai tuntutan', D.rupiah(r.nilaiTuntutan)],
       ['Dibayar', D.rupiah(r.dibayar)], ['Saldo terbuka', D.rupiah(D.saldoTerbuka(r))], ['Status', r.status], ['Disposisi', r.disposisi], ['PIC', r.pic], ['Posisi tagihan', D.POSISI[r.posisi]],
@@ -153,13 +153,13 @@ window.TAMPIL = (function () {
       <p class="bantu">${o.ket}</p></div>`;
   }
   function impor(drive) {
-    return `<section class="kartu"><h2 class="judul-orn">Impor dari Excel</h2>
+    return `<section class="ms-kartu"><h2 class="judul-orn">Impor dari Excel</h2>
       <p>Pilih berkas .xlsx dari folder SOMASI (mis. <i>DAFTAR SOMASI MASUK.xlsx</i> atau <i>Somasi Tagihan Rekap Pervendor.xlsx</i>). Kolom dikenali dari judul kolom (Tgl Surat, Asal Surat, Nama Rekanan, Proyek, Nilai, Saldo, Pembayaran, Tindak Lanjut, Perihal, Disposisi, KET). Berkas dibaca di perangkat ini dan tidak diunggah.</p>
       ${panelUnggah({ jenis: 'excel', id: 'berkas-xlsx', accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', drive, aksiDrive: 'drive-excel', ket: 'Excel .xlsx atau Google Sheets · banyak berkas digabung dalam satu pratinjau · maks. 25 berkas' })}
       <label class="cek"><input type="checkbox" id="hanya-somasi" checked> Hanya baris yang memuat kata “somasi” (untuk lembar register tanpa kolom nilai)</label>
       <p class="bantu">Penggabungan aman: data yang sudah ada TIDAK ditimpa. Baris yang cocok (nomor agenda sama, atau nama rekanan sama) hanya mengisi kolom yang masih kosong dan menambah tindak lanjut baru.</p>
       <div id="impor-hasil"></div></section>
-      <section class="kartu"><h2>Cadangan terenkripsi</h2><p>Unduh salinan brankas (tetap terenkripsi dengan kata sandi saat ini) atau pulihkan dari cadangan.</p>
+      <section class="ms-kartu"><h2>Cadangan terenkripsi</h2><p>Unduh salinan brankas (tetap terenkripsi dengan kata sandi saat ini) atau pulihkan dari cadangan.</p>
       <div class="baris-btn"><button type="button" class="btn" data-aksi="cadangan">Unduh cadangan</button><label class="btn">Pulihkan cadangan…<input type="file" id="berkas-cadangan" accept=".json" class="sr"></label></div></section>`;
   }
 
@@ -175,19 +175,19 @@ window.TAMPIL = (function () {
     const jenisLembar = l => (l.arsip ? ` · <b>${l.arsip.jenis === 'lokasi' ? 'Lokasi Tagihan' : 'Jaminan Pelaksanaan'}</b>` : '');
     const pilihLembar = (lembar || []).map((l, i) => `<label class="cek"><input type="checkbox" class="pilih-lembar" data-i="${i}"${l.pakai ? ' checked' : ''}> Lembar “${esc(l.nama)}”${jenisLembar(l)} · ${l.arsip ? l.arsip.catatan.length : l.catatan.length} baris${l.adaNilai ? '' : ' · <i>register tanpa kolom nilai (hanya baris berkata “somasi”)</i>'}</label>`).join('');
     return `<fieldset><legend>Lembar yang diimpor</legend>${pilihLembar}</fieldset>
-      <p class="pesan info" role="status">${baris.length} baris terbaca: ${n.baru} somasi baru, ${n.isi} melengkapi data yang ada, ${n.sama} sudah lengkap${beda ? `, <b>${beda} selisih nilai/tingkat</b> akan dicatat di keterangan tanpa menimpa` : ''}.</p>
+      <p class="ms-pesan info" role="status">${baris.length} baris terbaca: ${n.baru} somasi baru, ${n.isi} melengkapi data yang ada, ${n.sama} sudah lengkap${beda ? `, <b>${beda} selisih nilai/tingkat</b> akan dicatat di keterangan tanpa menimpa` : ''}.</p>
       <div class="tabel-bungkus"><table><thead><tr><th>Aksi</th><th>Rekanan</th><th>Pengirim</th><th>Proyek</th><th>Tingkat</th><th class="angka">Nilai</th><th class="angka">Saldo</th><th>Status</th></tr></thead><tbody>
       ${baris.map(b => `<tr><td>${aksiImpor(b)}</td><td>${esc(b.r.rekanan)}</td><td>${esc(b.r.asalSurat)}</td><td>${esc(b.r.proyek)}</td><td>${esc(b.r.tingkat)}</td><td class="angka">${esc(D.rupiah(b.r.nilaiTuntutan))}</td><td class="angka">${esc(D.rupiah(b.r.saldo))}</td><td>${esc(b.r.status)}</td></tr>`).join('')}
       </tbody></table></div><p class="baris-btn"><button type="button" class="btn utama-btn" data-aksi="impor-terapkan"${ubah ? '' : ' disabled'}>Terapkan ${ubah} perubahan</button><button type="button" class="btn" data-aksi="impor-batal">Batal</button></p>`;
   }
 
   function ocr(lap, drive) {
-    return `<section class="kartu"><h2 class="judul-orn">Impor dari scan surat (OCR)</h2>
+    return `<section class="ms-kartu"><h2 class="judul-orn">Impor dari scan surat (OCR)</h2>
       <p>Pilih scan surat somasi (PDF atau gambar). Teks dibaca beberapa mesin OCR, hasilnya diadu, lalu <b>Anda wajib mencocokkan setiap isian dengan dokumen asli</b> sebelum disimpan. Dokumen tidak dikirim ke luar perangkat.</p>
       <p><span class="pil ${lap.ada ? 'ok' : 'waspada'}">${lap.ada ? 'Mesin laptop aktif: ' + esc((lap.mesin || []).join(' · ')) : 'Mesin peramban: PaddleOCR PP-OCRv4 (GPU/CPU) + Tesseract.js, hasilnya diadu; dokumen tidak keluar dari perangkat. Unduhan pertama ±42 MB lalu tersimpan di cache. Pintasan desktop “Monitoring Somasi” tetap jalur tercepat.'}</span></p>
       ${panelUnggah({ jenis: 'scan', id: 'berkas-scan', accept: '.pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,application/pdf,image/*', drive, aksiDrive: 'drive-scan', ket: 'PDF, JPG, PNG · maks. 25 berkas sekaligus, 25 MB per berkas · dibaca satu per satu, diverifikasi satu per satu' })}
       <div id="ocr-kabar" role="status" aria-live="polite"></div></section>
-      <section class="kartu" id="ocr-antrian" hidden></section>
+      <section class="ms-kartu" id="ocr-antrian" hidden></section>
       <div id="ocr-hasil"></div>`;
   }
 
@@ -218,7 +218,7 @@ window.TAMPIL = (function () {
         : `<input id="o-${k}" name="${k}" type="${k === 'tglSurat' ? 'date' : 'text'}" value="${esc(k === 'nilaiTuntutan' ? (v || '') : v)}"${k === 'nilaiTuntutan' || k === 'tenggatHari' ? ' inputmode="decimal"' : ''}>`;
       return `<div class="kolom-ocr"><div class="kepala"><label for="o-${k}">${esc(LABEL_OCR[k])}</label><span class="lencana ${st}">${esc(KET_STATUS[st])}${k === 'nilaiTuntutan' && s.terbilangCocok ? ' · cocok dengan terbilang' : ''}</span></div>${input}${calon}</div>`;
     }).join('');
-    return `<section class="kartu"><h2 class="judul-orn">Verifikasi hasil OCR</h2>
+    return `<section class="ms-kartu"><h2 class="judul-orn">Verifikasi hasil OCR</h2>
       <p class="bantu">${esc(namaBerkas)} · ${esc(h.halaman)} halaman · jalur ${h.jalur === 'laptop' ? 'mesin laptop' : 'mesin peramban'} · SHA-256 ${esc(h.sha256.slice(0, 16))}…${h.catatan ? ' · ' + esc(h.catatan) : ''}</p>
       <div class="ocr-tata"><div class="pratinjau" id="ocr-pratinjau" aria-label="Pratinjau dokumen"></div>
       <form class="isian-ocr" id="form-ocr" autocomplete="off">${kolom}
@@ -233,17 +233,17 @@ window.TAMPIL = (function () {
     const s = D.ringkasan(data.somasi, kini);
     const akt = data.somasi.filter(D.aktif).sort((a, b) => D.saldoTerbuka(b) - D.saldoTerbuka(a));
     return `<div class="baris-btn tanpa-cetak"><button type="button" class="btn utama-btn" data-aksi="cetak">Cetak / simpan PDF</button><span class="bantu">Gunakan “Simpan sebagai PDF” di dialog cetak. Laporan berlabel RAHASIA.</span></div>
-    <section class="kartu sampul"><p><span class="rahasia">RAHASIA · HANYA UNTUK MANAJEMEN</span></p>
-      <div class="merek"><span class="bola" aria-hidden="true">${esc(ID().logo || 'MS')}</span><div><b>${esc(ID().perusahaan || 'Laporan internal')}</b>${unit ? `<small>${esc(unit)}</small>` : ''}</div></div>
+    <section class="ms-kartu sampul"><p><span class="rahasia">RAHASIA · HANYA UNTUK MANAJEMEN</span></p>
+      <div class="ms-merek"><span class="bola" aria-hidden="true">${esc(ID().logo || 'MS')}</span><div><b>${esc(ID().perusahaan || 'Laporan internal')}</b>${unit ? `<small>${esc(unit)}</small>` : ''}</div></div>
       <h2 class="judul-orn">Laporan Monitoring Somasi</h2><p>Posisi per ${esc(D.tglPanjang(kini))}. Disusun oleh ${esc(oleh || '-')} dari aplikasi Monitoring Somasi.</p>
       ${kpi(s)}
       <h3>Ringkasan eksekutif</h3><div class="narasi">${D.narasi(data.somasi, kini).map(p => `<p>${esc(p)}</p>`).join('')}</div>
       <h3>Rekomendasi</h3>${daftarRekomendasi(D.rekomendasi(data.somasi, kini), 10)}</section>
-    <section class="kartu grafik-laporan"><h2>Grafik utama</h2><div class="grid-2"><div><h3>Komposisi pembayaran</h3><div data-grafik="cincin"></div></div><div><h3>Matriks risiko</h3><div data-grafik="matriks"></div></div></div>
+    <section class="ms-kartu grafik-laporan"><h2>Grafik utama</h2><div class="grid-2"><div><h3>Komposisi pembayaran</h3><div data-grafik="cincin"></div></div><div><h3>Matriks risiko</h3><div data-grafik="matriks"></div></div></div>
       <h3>Saldo terbuka per proyek (5 terbesar)</h3><div class="grafik-lebar" data-grafik="proyek5"></div>
       <h3>Saldo terbuka per tingkat</h3><div class="grafik-lebar" data-grafik="tingkat"></div></section>
-    <section class="kartu halaman-baru"><h2>Lampiran A · Somasi aktif (${akt.length})</h2>${tabelLampiran(akt, kini)}</section>
-    <section class="kartu"><h2>Lampiran B · Dasar penilaian</h2><p>Risiko = kemungkinan eskalasi × dampak (rubrik di bawah, mengacu pada kerangka ISO 31000). Saldo terbuka = saldo tercatat, atau tuntutan − pembayaran bila saldo tidak tercatat. Angka bersumber dari data yang dicatat di aplikasi (impor Excel folder SOMASI, verifikasi OCR, dan pencatatan manual) dan dapat ditelusuri di jejak audit.</p>${rubrik()}</section>`;
+    <section class="ms-kartu halaman-baru"><h2>Lampiran A · Somasi aktif (${akt.length})</h2>${tabelLampiran(akt, kini)}</section>
+    <section class="ms-kartu"><h2>Lampiran B · Dasar penilaian</h2><p>Risiko = kemungkinan eskalasi × dampak (rubrik di bawah, mengacu pada kerangka ISO 31000). Saldo terbuka = saldo tercatat, atau tuntutan − pembayaran bila saldo tidak tercatat. Angka bersumber dari data yang dicatat di aplikasi (impor Excel folder SOMASI, verifikasi OCR, dan pencatatan manual) dan dapat ditelusuri di jejak audit.</p>${rubrik()}</section>`;
   }
   function tabelLampiran(akt, kini) {
     return `<div class="tabel-bungkus"><table class="tabel-lampiran"><thead><tr><th>No</th><th>Rekanan</th><th>Proyek</th><th>Tingkat</th><th class="angka">Tuntutan</th><th class="angka">Dibayar</th><th class="angka">Saldo</th><th>Status / tindak lanjut terakhir</th><th>Risiko</th></tr></thead><tbody>
@@ -260,7 +260,7 @@ window.TAMPIL = (function () {
 
   function tataKelola(data, cek) {
     const j = data.jejak.slice(-60).reverse();
-    return `<section class="kartu"><h2 class="judul-orn">Kerangka tata kelola</h2>
+    return `<section class="ms-kartu"><h2 class="judul-orn">Kerangka tata kelola</h2>
       <p>Aplikasi ini dirancang <b>mengacu pada</b> (bukan klaim sertifikasi) standar dan prinsip berikut:</p>
       <div class="tabel-bungkus"><table><thead><tr><th>Rujukan</th><th>Penerapan di aplikasi</th></tr></thead><tbody>
       <tr><td>Prinsip GCG BUMN: transparansi</td><td>Ringkasan eksekutif, grafik, dan laporan manajemen dihitung langsung dari data; dasar penilaian dicantumkan di laporan.</td></tr>
@@ -272,8 +272,8 @@ window.TAMPIL = (function () {
       <tr><td>ISO 15489-1 Manajemen rekaman</td><td>Sumber setiap catatan (berkas Excel, hash SHA-256 scan OCR) disimpan; riwayat versi di cloud tidak dapat diubah atau dihapus.</td></tr>
       <tr><td>${esc(ID().pedoman || 'Pedoman internal tanggapan somasi')}</td><td>Posisi tagihan A–D, rekomendasi redaksi, pelibatan advokat, pencatatan saldo/selisih/PIC/tenggat.</td></tr>
       </tbody></table></div></section>
-      <section class="kartu"><h2>Rubrik risiko</h2>${rubrik()}</section>
-      <section class="kartu"><h2 class="judul-orn">Jejak audit</h2>
+      <section class="ms-kartu"><h2>Rubrik risiko</h2>${rubrik()}</section>
+      <section class="ms-kartu"><h2 class="judul-orn">Jejak audit</h2>
       <p><span class="pil ${cek.utuh ? 'ok' : 'bahaya'}">${cek.utuh ? `Rantai utuh · ${data.jejak.length} entri terverifikasi` : `RANTAI RUSAK di entri ${cek.rusakDi} — laporkan ke administrator`}</span></p>
       <div class="tabel-bungkus"><table><thead><tr><th>No</th><th>Waktu</th><th>Oleh</th><th>Aksi</th><th>Ringkasan</th><th>Hash</th></tr></thead><tbody>
       ${j.filter(e => e && typeof e.hash === 'string').map(e => `<tr><td>${esc(e.no)}</td><td>${esc(new Date(e.t).toLocaleString('id-ID'))}</td><td>${esc(e.oleh)}</td><td>${esc(e.aksi)}</td><td>${esc(e.ringkas)}</td><td><code>${esc(e.hash.slice(0, 12))}</code></td></tr>`).join('')}
@@ -281,7 +281,7 @@ window.TAMPIL = (function () {
   }
 
   function pengaturan(p, mode) {
-    return `<section class="kartu"><h2 class="judul-orn">Pengaturan</h2><form id="form-atur" class="form">
+    return `<section class="ms-kartu"><h2 class="judul-orn">Pengaturan</h2><form id="form-atur" class="form">
       <label>Unit pelapor (tampil di laporan)<input type="text" name="unit" maxlength="120" value="${esc(p.unit)}" placeholder="mis. Divisi Hukum"></label>
       <label>Kunci otomatis (menit)<select name="kunciMenit">${opsi(['5', '10', '15', '30'], String(p.kunciMenit))}</select></label>
       <fieldset class="lebar"><legend>Identitas organisasi (disimpan terenkripsi di brankas; tampil setelah login)</legend><div class="form">
@@ -290,14 +290,14 @@ window.TAMPIL = (function () {
       <label>Tagline<input type="text" name="tagline" maxlength="80" value="${esc((p.identitas || {}).tagline)}"></label>
       <label>Nama pedoman tanggapan somasi<input type="text" name="pedoman" maxlength="160" value="${esc((p.identitas || {}).pedoman)}"></label></div></fieldset>
       <div class="lebar baris-btn"><button type="submit" class="btn utama-btn">Simpan pengaturan</button></div></form></section>
-      <section class="kartu"><h2>Ganti kata sandi brankas</h2><form id="form-sandi" class="form" autocomplete="off">
+      <section class="ms-kartu"><h2>Ganti kata sandi brankas</h2><form id="form-sandi" class="form" autocomplete="off">
       <label>Kata sandi lama<input type="password" name="lama" required autocomplete="current-password"></label>
       <label>Kata sandi baru<input type="password" name="baru" required minlength="12" autocomplete="new-password"></label>
       <label>Ulangi kata sandi baru<input type="password" name="baru2" required minlength="12" autocomplete="new-password"></label>
       <div class="lebar baris-btn"><button type="submit" class="btn">Ganti kata sandi</button></div></form>
       <p class="bantu">Semua anggota memakai kata sandi brankas yang sama. Setelah diganti, sampaikan kata sandi baru lewat jalur aman (tidak lewat surel/chat biasa).
       Catatan: cadangan lama dan riwayat versi di cloud TETAP terbuka dengan kata sandi lama. Saat mencabut anggota (hapus dokumen anggota di Console), selalu ganti kata sandi.</p></section>
-      <section class="kartu"><h2>Mode penyimpanan</h2><p>${esc(mode)}</p></section>`;
+      <section class="ms-kartu"><h2>Mode penyimpanan</h2><p>${esc(mode)}</p></section>`;
   }
 
   return Object.freeze({ esc, antrian, ringkasan, grafik, daftar, tabelDaftar, formSomasi, detail, rincian, impor, pratinjauImpor, ocr, hasilOcr, laporan, tataKelola, pengaturan });

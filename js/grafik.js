@@ -12,7 +12,7 @@ window.GRAFIK = (function () {
   let nomor = 0;
   function kanvas(lebar, tinggi, judul, desk) {
     const id = 'g' + (++nomor);
-    const svg = el('svg', { viewBox: `0 0 ${lebar} ${tinggi}`, role: 'img', 'aria-labelledby': `${id}t ${id}d`, class: 'grafik', preserveAspectRatio: 'xMidYMid meet' });
+    const svg = el('svg', { viewBox: `0 0 ${lebar} ${tinggi}`, role: 'img', 'aria-labelledby': `${id}t ${id}d`, class: 'ms-grafik', preserveAspectRatio: 'xMidYMid meet' });
     svg.append(el('title', { id: id + 't' }, judul), el('desc', { id: id + 'd' }, desk));
     return svg;
   }

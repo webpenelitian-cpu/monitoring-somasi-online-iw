@@ -73,9 +73,9 @@ window.PANDUAN = (function () {
 
   function halaman() {
     const isi = B.map(([id, judul]) => `<li><a href="#panduan/${id}">${judul}</a></li>`).join('');
-    return `<section class="kartu"><h2 class="judul-orn">Panduan penggunaan</h2><p>Pilih fitur, atau klik tombol <b>? Panduan</b> di bilah atas pada setiap halaman untuk langsung ke bagiannya.</p>
+    return `<section class="ms-kartu"><h2 class="judul-orn">Panduan penggunaan</h2><p>Pilih fitur, atau klik tombol <b>? Panduan</b> di bilah atas pada setiap halaman untuk langsung ke bagiannya.</p>
       <nav aria-label="Daftar isi panduan"><ul class="daftar-panduan">${isi}</ul></nav></section>
-      ${B.map(([id, judul, html]) => `<section class="kartu panduan" id="pd-${id}" tabindex="-1"><h2>${judul}</h2>${html}<p class="tanpa-cetak">${FITUR.has(id) ? `<a href="#${id}">Buka fitur ini</a> · ` : ''}<a href="#panduan">Daftar isi</a></p></section>`).join('')}`;
+      ${B.map(([id, judul, html]) => `<section class="ms-kartu panduan" id="pd-${id}" tabindex="-1"><h2>${judul}</h2>${html}<p class="tanpa-cetak">${FITUR.has(id) ? `<a href="#${id}">Buka fitur ini</a> · ` : ''}<a href="#panduan">Daftar isi</a></p></section>`).join('')}`;
   }
   const FITUR = new Set(['ringkasan', 'grafik', 'daftar', 'ocr', 'impor', 'laporan', 'tata-kelola', 'pengaturan']);
   /** Bagian panduan untuk halaman tertentu (bila ada). */

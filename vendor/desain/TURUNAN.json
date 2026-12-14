@@ -1,0 +1,11 @@
+{
+  "aplikasi": "monitoring-somasi",
+  "versi_sumber": "1.3.0",
+  "sumber": "desain.min.css",
+  "sumber_sha256": "39f4ce930b886fa976185459a5e20a2068e1d7737a78b398df112fab85827138",
+  "berkas": {
+    "desain.min.css": "2edd963d378c075b7059c2ff5cf8d63c37ada1fc1dd9c5ee64c87a06d5daa15e"
+  },
+  "id_dibuang": 16,
+  "cara": "python -I desain\\alat\\buat_versi.py --salin <folder> --hanya monitoring-somasi (paket desain Lapis Tenang; tanpa nama aplikasi lain)"
+}

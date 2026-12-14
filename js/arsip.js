@@ -194,7 +194,7 @@ window.ARSIP = (function () {
   }
   const tautSomasi = (somasi, r) => cocokSomasi(somasi, r).slice(0, 3).map(id => `<a class="lencana" href="#somasi/${esc(id)}">perkara somasi</a>`).join(' ');
   function tabelRingkas(judul, baris) {
-    return `<section class="kartu"><h2>${esc(judul)}</h2><div class="tabel-bungkus" tabindex="0" role="region" aria-label="Tabel (dapat digulir)"><table><thead><tr><th>${esc(judul.split(' per ')[1] || 'Kelompok')}</th><th class="angka">Berkas</th><th class="angka">Nilai</th></tr></thead><tbody>
+    return `<section class="ms-kartu"><h2>${esc(judul)}</h2><div class="tabel-bungkus" tabindex="0" role="region" aria-label="Tabel (dapat digulir)"><table><thead><tr><th>${esc(judul.split(' per ')[1] || 'Kelompok')}</th><th class="angka">Berkas</th><th class="angka">Nilai</th></tr></thead><tbody>
       ${baris.slice(0, 12).map(x => `<tr><td>${esc(x.label)}</td><td class="angka">${x.n}</td><td class="angka">${rp(x.nilai)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   const saringLokasi = (r, f) => ['lokasi', 'ket', 'pic', 'berkas', 'proyek'].every(k => !f[k] || r[k] === f[k])
@@ -213,7 +213,7 @@ window.ARSIP = (function () {
         <div><span>Berkas tercatat</span><b>${d.length}</b><small>${esc(D().ringkas(d.reduce((s, r) => s + r.nilai, 0)))}</small></div>
         ${kelompok(d, 'lokasi').slice(0, 3).map(x => `<div><span>Di ${esc(x.label)}</span><b>${x.n}</b><small>${esc(D().ringkas(x.nilai))}</small></div>`).join('')}
         <div class="kuning"><span>Dokumen belum lengkap</span><b>${kurang}</b><small>menurut catatan alasan</small></div></section>
-      <section class="kartu"><h2 class="judul-orn">Daftar lokasi berkas tagihan</h2>
+      <section class="ms-kartu"><h2 class="judul-orn">Daftar lokasi berkas tagihan</h2>
         <div class="saring"><label>Cari<input id="fa-cari" data-saring-arsip="cari" type="search" value="${esc(f.cari || '')}" placeholder="No reg, rekanan, proyek, alasan"></label>
         ${pilih('lokasi', 'Lokasi', d, 'lokasi', f)}${pilih('ket', 'Status', d, 'ket', f)}${pilih('pic', 'PIC', d, 'pic', f)}${pilih('berkas', 'Berkas', d, 'berkas', f)}${pilih('proyek', 'Proyek', d, 'proyek', f)}
         <label class="cek"><input type="checkbox" id="fa-kurang" data-saring-arsip="kurang"${f.kurang ? ' checked' : ''}> Hanya dokumen belum lengkap</label></div>
@@ -223,7 +223,7 @@ window.ARSIP = (function () {
       ${tabelRingkas('Ringkasan per PIC', kelompok(d, 'pic'))}`;
   }
   function tabelLokasi(baris, kini, somasi, batas) {
-    if (!baris.length) return '<p>Tidak ada berkas yang cocok.</p>';
+    if (!baris.length) return '<p>Tidak ada berkas yang cocok. Ubah atau hapus saringan, atau isi daftar ini lewat menu Impor Excel.</p>';
     return `<p class="bantu">${baris.length} berkas · umur dihitung sampai hari ini.</p><div class="tabel-bungkus" tabindex="0" role="region" aria-label="Tabel (dapat digulir)"><table id="tbl-lokasi"><thead><tr><th>No reg</th><th>Berkas</th><th>Rekanan</th><th>Proyek</th><th>Lokasi</th><th>Status</th><th>PIC</th>
       <th class="angka">Hari sejak masuk</th><th class="angka">Hari di lokasi</th><th>Belum lengkap</th><th class="angka">Nilai</th></tr></thead><tbody>
       ${baris.slice(0, batas).map(r => { const u = umur(r, kini), k = kelengkapan(r.alasan); return `<tr><td><a href="#" data-aksi="arsip-lihat" data-jenis="lokasi" data-id="${esc(r.id)}">${esc(r.noReg || '(tanpa no reg)')}</a></td>
@@ -241,7 +241,7 @@ window.ARSIP = (function () {
         <div class="kuning"><span>Berakhir 8–30 hari</span><b>${p.h30.length}</b><small>siapkan perpanjangan/pengembalian</small></div>
         <div><span>Berakhir 31–60 hari</span><b>${p.h60.length}</b><small>pantau</small></div>
         <div class="merah"><span>Lewat, status belum diproses</span><b>${p.lewat.length}</b><small>masih "Aktif/Diperpanjang"</small></div></section>
-      <section class="kartu"><h2 class="judul-orn">Daftar jaminan pelaksanaan & jaminan lain</h2>
+      <section class="ms-kartu"><h2 class="judul-orn">Daftar jaminan pelaksanaan & jaminan lain</h2>
         <div class="saring"><label>Cari<input id="fa-cari" data-saring-arsip="cari" type="search" value="${esc(f.cari || '')}" placeholder="No file, rekanan, penyedia, kontrak"></label>
         <label>Status<select id="fa-status" data-saring-arsip="status">${opsi(STATUS_J, f.status)}</select></label>
         ${pilih('jenis', 'Jenis jaminan', d, 'jenis', f)}${pilih('box', 'Box', d, 'box', f)}${pilih('proyek', 'Proyek', d, 'proyek', f)}</div>
@@ -250,7 +250,7 @@ window.ARSIP = (function () {
         <p class="bantu">Sisa waktu dihitung dari tanggal berakhir terhadap hari ini (tidak disalin dari sumber). Ketentuan jaminan mengacu pada Perpres 16/2018 jo. 12/2021 dan pedoman SCM internal; cek ketentuan yang berlaku di sumber resmi.</p></section>`;
   }
   function tabelJampel(baris, kini, somasi, batas) {
-    if (!baris.length) return '<p>Tidak ada jaminan yang cocok.</p>';
+    if (!baris.length) return '<p>Tidak ada jaminan yang cocok. Ubah atau hapus saringan, atau isi daftar ini lewat menu Impor Excel.</p>';
     return `<p class="bantu">${baris.length} jaminan.</p><div class="tabel-bungkus" tabindex="0" role="region" aria-label="Tabel (dapat digulir)"><table id="tbl-jampel"><thead><tr><th>Box</th><th>No file</th><th>Rekanan</th><th>Proyek</th><th>Penyedia</th><th>Jenis</th>
       <th class="angka">Nilai</th><th>Berakhir</th><th>Sisa waktu</th><th>Status</th></tr></thead><tbody>
       ${baris.slice(0, batas).map(j => `<tr><td>${esc(j.box)}</td><td><a href="#" data-aksi="arsip-lihat" data-jenis="jampel" data-id="${esc(j.id)}">${esc(j.noFile || '(tanpa no file)')}</a></td>
@@ -267,12 +267,12 @@ window.ARSIP = (function () {
     const j = data.jampel || [], l = data.lokasi || [];
     if (!j.length && !l.length) return '';
     const p = pengingat(j, kini), daftar = [...p.lewat, ...p.h7, ...p.h30, ...p.h60].slice(0, 10);
-    const jam = j.length ? `<section class="kartu" aria-labelledby="h-jampel"><h2 id="h-jampel" class="judul-orn">Pengingat jaminan pelaksanaan</h2>
+    const jam = j.length ? `<section class="ms-kartu" aria-labelledby="h-jampel"><h2 id="h-jampel" class="judul-orn">Pengingat jaminan pelaksanaan</h2>
       <p>${p.lewat.length} lewat tanggal berakhir tetapi status belum diproses; ${p.h7.length} berakhir ≤ 7 hari; ${p.h30.length} berakhir 8–30 hari; ${p.h60.length} berakhir 31–60 hari.</p>
       ${daftar.length ? `<div class="tabel-bungkus" tabindex="0" role="region" aria-label="Tabel (dapat digulir)"><table><thead><tr><th>Rekanan</th><th>Proyek</th><th>Jenis</th><th class="angka">Nilai</th><th>Berakhir</th><th>Sisa</th></tr></thead><tbody>
       ${daftar.map(x => `<tr><td>${esc(x.rekanan)}</td><td>${esc(x.proyek)}</td><td>${esc(x.jenis)}</td><td class="angka">${rp(x.nilai)}</td><td>${esc(D().tglPanjang(x.tglAkhir))}</td><td>${lencanaSisa(sisaHari(x, kini))}</td></tr>`).join('')}
       </tbody></table></div>` : ''}<p><a href="#jampel">Buka menu Jaminan Pelaksanaan</a></p></section>` : '';
-    const lok = l.length ? `<section class="kartu"><h2>Posisi berkas tagihan</h2><p>${kelompok(l, 'lokasi').slice(0, 5).map(x => `${esc(x.label)}: ${x.n} berkas (${esc(D().ringkas(x.nilai))})`).join(' · ')}.
+    const lok = l.length ? `<section class="ms-kartu"><h2>Posisi berkas tagihan</h2><p>${kelompok(l, 'lokasi').slice(0, 5).map(x => `${esc(x.label)}: ${x.n} berkas (${esc(D().ringkas(x.nilai))})`).join(' · ')}.
       ${l.filter(r => kelengkapan(r.alasan).length).length} berkas dokumennya belum lengkap. <a href="#lokasi">Buka menu Lokasi Tagihan</a></p></section>` : '';
     return jam + lok;
   }
@@ -321,7 +321,7 @@ window.ARSIP = (function () {
       xs.forEach(b => { n[b.aksi]++; });
       const kos = ['rekanan', 'proyek', 'nilai', SKEMA[jenis].pembanding].map(k => `${LABEL[jenis][k]}: ${xs.filter(b => kosong(b.r[k])).length} kosong`).join(' · ');
       const judul = jenis === 'lokasi' ? 'Lokasi Tagihan' : 'Jaminan Pelaksanaan';
-      return `<section class="kartu"><h3>${judul}: ${xs.length} baris</h3><p class="pesan info" role="status">${n.baru} baru, ${n.isi} melengkapi, ${n.perbarui} diperbarui (riwayat disimpan), ${n.sama} sama, ${n.ganda} kembar dalam berkas (dilewati).</p>
+      return `<section class="ms-kartu"><h3>${judul}: ${xs.length} baris</h3><p class="ms-pesan info" role="status">${n.baru} baru, ${n.isi} melengkapi, ${n.perbarui} diperbarui (riwayat disimpan), ${n.sama} sama, ${n.ganda} kembar dalam berkas (dilewati).</p>
         <p class="bantu">${esc(kos)}</p></section>`;
     }).join('');
   }

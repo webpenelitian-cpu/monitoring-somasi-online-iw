@@ -1,6 +1,6 @@
 /* Sambungan Firebase (mode online). SDK (salinan lokal) dimuat hanya bila firebase-config.js terisi.
    Yang dikirim ke Firestore HANYA amplop terenkripsi + nomor versi + email pengubah; kata sandi brankas tidak pernah dikirim.
-   Pola diambil dari aplikasi lowongan-kerja (login Google popup, sesi berakhir saat peramban ditutup, App Check opsional). */
+   Pola umum Firebase Web (login Google popup, sesi berakhir saat peramban ditutup, App Check opsional). */
 'use strict';
 window.CLOUD = (function () {
   // SDK Firebase 10.12.2 disalin ke vendor/firebase (hash asli diverifikasi, lihat vendor/SUMBER.md): tanpa CDN.

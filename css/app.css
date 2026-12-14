@@ -29,17 +29,17 @@ body { font: 15px/1.5 var(--font); background: var(--latar); color: var(--teks);
 a { color: var(--merah-teks); }
 [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.lompat { position: absolute; left: 8px; top: -60px; background: var(--biru); color: #fff; padding: 8px 14px; border-radius: 6px; z-index: 99; }
-.lompat:focus { top: 8px; }
+.ms-lompat { position: absolute; left: 8px; top: -60px; background: var(--biru); color: #fff; padding: 8px 14px; border-radius: 6px; z-index: 99; }
+.ms-lompat:focus { top: 8px; }
 :focus-visible { outline: 3px solid var(--merah); outline-offset: 2px; }
 
 /* ---------- penanda merek: bola merah + garis */
 .bola { width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px;
   background: radial-gradient(circle at 34% 30%, #FF5A62 0, #E30613 42%, #A8030D 100%); box-shadow: inset -3px -4px 8px rgba(0,0,0,.25); letter-spacing: -.3px; }
-.merek { display: flex; gap: 12px; align-items: center; }
-.merek b { display: block; font-size: 16px; line-height: 1.2; }
-.merek small { display: block; font-size: 12px; color: var(--teks-2); }
-.samping .merek small { color: #E8EAF4; }
+.ms-merek { display: flex; gap: 12px; align-items: center; }
+.ms-merek b { display: block; font-size: 16px; line-height: 1.2; }
+.ms-merek small { display: block; font-size: 12px; color: var(--teks-2); }
+.samping .ms-merek small { color: #E8EAF4; }
 .judul-orn { position: relative; padding-left: 18px; }
 .judul-orn::before { content: ""; position: absolute; left: 0; top: .15em; bottom: .15em; width: 7px; border-radius: 2px; background: var(--merah); }
 .rahasia { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #fff; background: var(--merah); border-radius: 999px; padding: 3px 10px; }
@@ -76,9 +76,9 @@ a { color: var(--merah-teks); }
 .menu-btn { display: none; }
 
 /* ---------- komponen */
-.kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; padding: 18px 20px; box-shadow: var(--bayang); min-width: 0; }
-.kartu h2 { font-size: 17px; margin: 0 0 12px; }
-.kartu h3 { font-size: 15px; margin: 16px 0 8px; }
+.ms-kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; padding: 18px 20px; box-shadow: var(--bayang); min-width: 0; }
+.ms-kartu h2 { font-size: 17px; margin: 0 0 12px; }
+.ms-kartu h3 { font-size: 15px; margin: 16px 0 8px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
@@ -109,10 +109,10 @@ input[type="checkbox"] { width: 18px; min-height: 18px; height: 18px; accent-col
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
 .form .lebar { grid-column: 1 / -1; }
 .cek { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; }
-.pesan { padding: 10px 14px; border-radius: 8px; font-size: 14px; }
-.pesan.galat { background: var(--merah-muda); color: var(--merah-teks); }
-.pesan.info { background: var(--biru-muda); color: var(--teks); }
-.pesan.ok { background: var(--hijau-muda); color: var(--hijau); }
+.ms-pesan { padding: 10px 14px; border-radius: 8px; font-size: 14px; }
+.ms-pesan.galat { background: var(--merah-muda); color: var(--merah-teks); }
+.ms-pesan.info { background: var(--biru-muda); color: var(--teks); }
+.ms-pesan.ok { background: var(--hijau-muda); color: var(--hijau); }
 .bantu { font-size: 12.5px; color: var(--teks-2); margin: 4px 0 0; }
 .saring { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
 
@@ -136,7 +136,7 @@ td.angka, th.angka { text-align: right; white-space: nowrap; font-variant-numeri
 .lencana.kosong { background: var(--abu-2); color: var(--teks-2); }
 
 /* ---------- grafik */
-.grafik { width: 100%; height: auto; display: block; }
+.ms-grafik { width: 100%; height: auto; display: block; }
 .g-teks { font: 12.5px var(--font); fill: var(--teks); }
 .g-kecil { font: 11px var(--font); fill: var(--teks-2); }
 .g-nilai { font-weight: 600; }
