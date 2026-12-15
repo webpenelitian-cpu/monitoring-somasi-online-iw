@@ -1,5 +1,5 @@
 /* Mesin OCR peramban berbasis PaddleOCR PP-OCRv4 (deteksi DB + pengenalan CTC, Apache-2.0) lewat ONNX Runtime Web
-   1.31.1 (MIT): WebGPU bila tersedia, selain itu WASM. Semua berkas (pustaka, model, kamus) disajikan dari folder
+   1.31.1 (MIT): CPU (WASM); WebGPU hanya bila sakelarnya dinyalakan (lihat pakaiGpu). Semua berkas (pustaka, model, kamus) disajikan dari folder
    vendor situs ini sendiri dan hashnya tercatat di vendor/SHA256SUMS; dokumen TIDAK pernah dikirim ke luar perangkat.
    Hasilnya ikut diadu dengan Tesseract.js oleh EKSTRAK.pungutSuara; manusia tetap wajib memverifikasi. */
 'use strict';
@@ -92,7 +92,8 @@ self.OCR_PADDLE = (function () {
       ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false;
       if (gpu) self.postMessage({ tahap: 'gpu' });
       const ep = gpu ? 'webgpu' : 'wasm', sesi = model => ort.InferenceSession.create(new Uint8Array(model), { executionProviders: [ep], graphOptimizationLevel: 'all' });
-      const [det, rec] = await Promise.all([sesi(modelDet), sesi(modelRec)]);
+      // Berurutan: ONNX Runtime menolak sesi WebGPU kedua selama yang pertama masih disiapkan.
+      const det = await sesi(modelDet), rec = await sesi(modelRec);
       return { ort, ep, det: { s: det }, rec: { s: rec }, kamus: teksKamus.replace(/\r/g, '').split('\n').filter((x, i, a) => x !== '' || i < a.length - 1) };
     })().catch(e => { siap = null; throw e; }));
   }
@@ -146,7 +147,8 @@ self.OCR_PADDLE = (function () {
   }
 
   // ------------------------------------------------------------------ sisi halaman
-  let pekerja = null, antre = Promise.resolve(), pakaiGpu = !DI_PEKERJA && !!navigator.gpu, alasanGpu = '';
+  // Bawaan CPU: WebGPU tidak lebih cepat saat diukur dan pernah menggantung (15-12, P-0266). Sakelar: <html data-ocr-webgpu="1">.
+  let pekerja = null, antre = Promise.resolve(), pakaiGpu = !DI_PEKERJA && !!navigator.gpu && document.documentElement.dataset.ocrWebgpu === '1', alasanGpu = '';
   function versiAset() {
     const v = ((document.querySelector('meta[name="versi-aset"]') || {}).content || '').replace(/[^\w]/g, '');
     return v ? '?v=' + v : '';
@@ -185,7 +187,7 @@ self.OCR_PADDLE = (function () {
     alasanGpu = String(e.message).split(/\b(?:blob:|[a-z][a-z0-9+.-]*:[\\/])/i)[0].replace(/\s+/g, ' ').trim().slice(0, 160) || 'tanpa keterangan';
     console.warn('PaddleOCR: WebGPU tidak dipakai: ' + alasanGpu);
   }
-  /** Satu halaman: WebGPU dulu; bila WebGPU-nya yang gagal, SATU kali lagi dengan CPU di worker baru, lalu halaman dan berkas
+  /** Satu halaman: CPU, atau WebGPU dulu bila sakelarnya menyala; bila WebGPU-nya yang gagal, SATU kali lagi dengan CPU di worker baru, lalu halaman dan berkas
       berikutnya langsung CPU (selama halaman aplikasi terbuka). Gambar dibuat per halaman dan dipindah ke worker; bila perlu
       diulang, dibuat lagi dari kanvas pemanggil, jadi tidak pernah ada salinan semua halaman (P-0266).
       Unduhan yang gagal bukan salah WebGPU: tidak diulang, jadi batas 120 detik tidak berlipat. */
