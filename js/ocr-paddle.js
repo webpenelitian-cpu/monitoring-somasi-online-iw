@@ -121,23 +121,23 @@ self.OCR_PADDLE = (function () {
   async function bacaHalaman(m, gambar, i, n, kabar) {
     const kotak = await deteksi(m, gambar);
     for (let j = 0; j < kotak.length; j++) {
-      if (j % 20 === 0) kabar(`PaddleOCR halaman ${i + 1}/${n}: membaca ${j + 1}/${kotak.length} baris…`);
+      if (j % 20 === 0) kabar(`PaddleOCR halaman ${i}/${n}: membaca ${j + 1}/${kotak.length} baris…`);
       if (j % 5 === 0) self.postMessage({ tahap: 'jalan' });   // tanda diam untuk pengawas WebGPU; tidak dibacakan pembaca layar
       const r = await kenali(m, gambar, kotak[j]);
       kotak[j].teks = r.skor >= 0.5 ? r.teks : '';
     }
     return susunBaris(kotak);
   }
-  /** Sisi worker: {gambar:[ImageBitmap], gpu} -> pesan {kabar}/{tahap:'gpu'|'halaman'|'jalan'} lalu {teks, ep} atau {galat}. */
+  /** Sisi worker: {gambar:[ImageBitmap], gpu, ke, dari} (satu halaman per kiriman; model tetap termuat) -> pesan {kabar}/{tahap:'gpu'|'halaman'|'jalan'} lalu {teks, ep} atau {galat}. */
   if (DI_PEKERJA) {
     self.onmessage = async ev => {
       const kabar = t => self.postMessage({ kabar: t });
       try {
-        const daftar = ev.data.gambar, m = await siapkan(ev.data.gpu), halaman = [];
+        const { gambar: daftar, gpu, ke, dari } = ev.data, m = await siapkan(gpu), halaman = [];
         for (let i = 0; i < daftar.length; i++) {
           self.postMessage({ tahap: 'halaman' });
-          kabar(`PaddleOCR (${m.ep === 'webgpu' ? 'GPU' : 'CPU'}) halaman ${i + 1}/${daftar.length}: mendeteksi teks…`);
-          halaman.push(await bacaHalaman(m, daftar[i], i, daftar.length, kabar));
+          kabar(`PaddleOCR (${m.ep === 'webgpu' ? 'GPU' : 'CPU'}) halaman ${ke + i}/${dari}: mendeteksi teks…`);
+          halaman.push(await bacaHalaman(m, daftar[i], ke + i, dari, kabar));
           daftar[i].close();
         }
         self.postMessage({ teks: halaman.join('\n\f\n'), ep: m.ep });
@@ -146,21 +146,21 @@ self.OCR_PADDLE = (function () {
   }
 
   // ------------------------------------------------------------------ sisi halaman
-  let pekerja = null, antre = Promise.resolve(), pakaiGpu = !DI_PEKERJA && !!navigator.gpu;
+  let pekerja = null, antre = Promise.resolve(), pakaiGpu = !DI_PEKERJA && !!navigator.gpu, alasanGpu = '';
   function versiAset() {
     const v = ((document.querySelector('meta[name="versi-aset"]') || {}).content || '').replace(/[^\w]/g, '');
     return v ? '?v=' + v : '';
   }
-  /** Satu putaran di worker dengan pengawas waktu di HALAMAN (worker yang terblokir tidak bisa menjalankan pengatur waktunya):
+  /** Satu halaman di worker dengan pengawas waktu di HALAMAN (worker yang terblokir tidak bisa menjalankan pengatur waktunya):
       BATAS_SIAP untuk unduhan dan CPU, BATAS_GPU sejak WebGPU mulai disiapkan, lalu
       BATAS_HALAMAN per halaman (CPU) atau BATAS_GPU_DIAM tanpa tanda 'jalan' (WebGPU bisa menggantung saat membaca).
-      Lewat batas -> worker dihentikan (model dimuat ulang pada pemakaian berikutnya). gpu: gambar disalin, bukan dipindah. */
-  function putaran(gambar, gpu, kabar) {
+      Lewat batas -> worker dihentikan (model dimuat ulang pada pemakaian berikutnya). */
+  function putaran(gambar, gpu, ke, dari, kabar) {
     if (!pekerja) pekerja = new Worker('js/ocr-paddle.js' + versiAset());
     const w = pekerja;
     return new Promise((res, rej) => {
-      let t = 0, ke = 0, tahapGpu = false;
-      const selesai = hasil => { clearTimeout(t); w.onmessage = w.onerror = null; res(hasil); };
+      let t = 0, tahapGpu = gpu && !!w.siap;
+      const selesai = hasil => { clearTimeout(t); w.onmessage = w.onerror = null; w.siap = true; res(hasil); };
       const gagal = (pesan, salahGpu) => { clearTimeout(t); w.onmessage = w.onerror = null; w.terminate(); if (pekerja === w) pekerja = null; rej(Object.assign(new Error(pesan), { gpu: gpu && (salahGpu || tahapGpu) })); };
       const awasi = (ms, apa) => { clearTimeout(t); t = setTimeout(() => gagal(`${apa} melewati batas waktu ${Math.round(ms / 1000)} detik`), ms); };
       const perpanjang = () => { if (gpu) awasi(BATAS_GPU_DIAM, 'WebGPU'); };
@@ -169,36 +169,45 @@ self.OCR_PADDLE = (function () {
         if (d.kabar) kabar(d.kabar);
         else if (d.tahap === 'jalan') perpanjang();
         else if (d.tahap === 'gpu') { tahapGpu = true; awasi(BATAS_GPU, 'WebGPU'); }
-        else if (d.tahap === 'halaman') { ke++; tahapGpu = true; awasi(gpu ? BATAS_GPU_DIAM : BATAS_HALAMAN, `PaddleOCR halaman ${ke}`); }
+        else if (d.tahap === 'halaman') { tahapGpu = true; awasi(batasHalaman, apa); }
         else if (d.galat) gagal(d.galat);
         else if ('teks' in d) selesai({ teks: d.teks, ep: d.ep });
       };
       w.onerror = ev => { ev.preventDefault(); gagal(ev.message || 'Worker PaddleOCR gagal'); };
-      awasi(BATAS_SIAP, 'Memuat PaddleOCR');
-      try { w.postMessage({ gambar, gpu }, gpu ? [] : gambar); } catch (e) { gagal(String((e && e.message) || e), true); }   // mis. memori kurang saat menyalin
+      const batasHalaman = gpu ? BATAS_GPU_DIAM : BATAS_HALAMAN, apa = `PaddleOCR halaman ${ke}`;
+      if (w.siap) awasi(batasHalaman, apa); else awasi(BATAS_SIAP, 'Memuat PaddleOCR');   // model sudah termuat: diam = macet, bukan unduhan
+      try { w.postMessage({ gambar: [gambar], gpu, ke, dari }, [gambar]); } catch (e) { gambar.close(); gagal(String((e && e.message) || e), true); }
     });
   }
-  /** WebGPU dulu; bila WebGPU-nya yang gagal, SATU kali lagi dengan CPU di worker baru dan berkas berikutnya langsung CPU
-      (selama halaman ini terbuka). Unduhan yang gagal bukan salah WebGPU: tidak diulang, jadi batas 120 detik tidak berlipat. */
-  async function jalankan(gambar, kabar) {
+  /** Alasan singkat WebGPU tidak dipakai, untuk konsol dan catatan hasil. Worker hanya menerima gambar, jadi pesannya tidak
+      memuat nama berkas atau isi dokumen; alamat dibuang dan panjangnya dibatasi. */
+  function catatAlasan(e) {
+    alasanGpu = String(e.message).split(/\b(?:blob:|[a-z][a-z0-9+.-]*:[\\/])/i)[0].replace(/\s+/g, ' ').trim().slice(0, 160) || 'tanpa keterangan';
+    console.warn('PaddleOCR: WebGPU tidak dipakai: ' + alasanGpu);
+  }
+  /** Satu halaman: WebGPU dulu; bila WebGPU-nya yang gagal, SATU kali lagi dengan CPU di worker baru, lalu halaman dan berkas
+      berikutnya langsung CPU (selama halaman aplikasi terbuka). Gambar dibuat per halaman dan dipindah ke worker; bila perlu
+      diulang, dibuat lagi dari kanvas pemanggil, jadi tidak pernah ada salinan semua halaman (P-0266).
+      Unduhan yang gagal bukan salah WebGPU: tidak diulang, jadi batas 120 detik tidak berlipat. */
+  async function satuHalaman(kanvas, ke, dari, kabar) {
     if (pakaiGpu) {
-      try {
-        const hasil = await putaran(gambar, true, kabar);
-        gambar.forEach(g => g.close());
-        return hasil;
-      } catch (e) {
-        if (!e.gpu) { gambar.forEach(g => g.close()); throw e; }
-        pakaiGpu = false; kabar('WebGPU tidak siap; PaddleOCR dilanjutkan dengan CPU…');
+      try { return await putaran(await createImageBitmap(kanvas), true, ke, dari, kabar); } catch (e) {
+        if (!e.gpu) throw e;
+        pakaiGpu = false; catatAlasan(e); kabar('WebGPU tidak siap; PaddleOCR dilanjutkan dengan CPU…');
       }
     }
-    return putaran(gambar, false, kabar);
+    return putaran(await createImageBitmap(kanvas), false, ke, dari, kabar);
   }
-  /** Baca satu atau beberapa kanvas halaman. -> {teks, ep} */
-  async function baca(daftarKanvas, kabar) {
+  async function jalankan(daftar, kabar) {
+    const teks = [], ep = new Set();
+    for (let i = 0; i < daftar.length; i++) { const h = await satuHalaman(daftar[i], i + 1, daftar.length, kabar); teks.push(h.teks); ep.add(h.ep); }
+    return { teks: teks.join('\n\f\n'), ep: [...ep].join('+'), alasanGpu };
+  }
+  /** Baca satu atau beberapa kanvas halaman (jangan diubah sampai selesai). -> {teks, ep: 'webgpu'|'wasm'|'webgpu+wasm', alasanGpu} */
+  function baca(daftarKanvas, kabar) {
     kabar = kabar || (() => {});
     kabar('Menyiapkan PaddleOCR peramban (unduhan pertama ±42 MB, lalu tersimpan di cache peramban)…');
-    const gambar = await Promise.all(daftarKanvas.map(k => createImageBitmap(k)));
-    const giliran = antre.then(() => jalankan(gambar, kabar));
+    const giliran = antre.then(() => jalankan(daftarKanvas, kabar));
     antre = giliran.catch(() => {});
     return giliran;
   }

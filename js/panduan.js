@@ -19,6 +19,7 @@ window.PANDUAN = (function () {
     ['daftar', 'Daftar Somasi', `<ul>
       <li><b>Cari & saring</b> per status, tingkat, proyek; klik judul kolom untuk mengurutkan.</li>
       <li><b>＋ Somasi baru</b>: isi rekanan, proyek, tingkat, nomor/tanggal surat, tenggat, nilai, lalu Simpan.</li>
+      <li><b>Cek tanggal lama</b>: sebelum perbaikan 15-12-2026, tanggal yang diisi otomatis pukul 00.00–06.59 WIB (tanggal diterima pada hasil OCR, tindak lanjut, riwayat) bisa tercatat satu hari lebih awal. Data lama tidak diubah; cocokkan dengan surat bila tanggalnya penting.</li>
       <li><b>Tindak lanjut</b>: klik nama rekanan › <b>Ubah / tambah tindak lanjut</b>; riwayat tampil sebagai linimasa.</li>
       <li><b>Status Selesai</b> membuat saldo terbuka nol. <b>Hapus</b> wajib disertai alasan (tercatat di jejak audit).</li>
       <li><b>Unduh CSV</b> untuk Excel. Berkas CSV tidak terenkripsi: simpan di lokasi aman.</li>

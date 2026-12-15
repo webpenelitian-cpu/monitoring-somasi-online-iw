@@ -30,7 +30,8 @@ window.DATA = (function () {
 
   /** yyyy-mm-dd yang benar-benar ada di kalender (Date.parse menerima 30 Februari, jadi dicek bolak-balik). */
   const tglSah = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
-  const hariIni = () => new Date().toISOString().slice(0, 10);
+  /** Tanggal SETEMPAT yyyy-mm-dd. Bukan toISOString (UTC): pukul 00.00-06.59 WIB itu masih kemarin (P-0266). */
+  const hariIni = () => { const d = new Date(), dua = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`; };
   function selisihHari(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
 
   function idBaru() {

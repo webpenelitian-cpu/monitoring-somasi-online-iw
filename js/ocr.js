@@ -120,13 +120,17 @@ window.OCR = (function () {
     if (teksDigital.replace(/\s/g, '').length > 80) mesin.unshift({ mesin: 'Teks digital PDF', teks: teksDigital });
     return { jalur: 'peramban', mesin, halaman, catatan };
   }
+  function catatanGpu({ ep, alasanGpu }) {
+    if (!alasanGpu) return '';
+    return ep.includes('+') ? `WebGPU berhenti di tengah (${alasanGpu}); sisanya memakai CPU.` : `WebGPU tidak dipakai (${alasanGpu}); PaddleOCR memakai CPU.`;
+  }
   /** Mesin ketiga: PaddleOCR PP-OCRv4 di peramban (ONNX Runtime Web). Bila gagal, Tesseract tetap dipakai dan alasannya dicatat. */
   async function tambahPaddle(mesin, kanvas, kabar) {
     try {
       if (!window.OCR_PADDLE) await muatSkrip('js/ocr-paddle.js' + versiAset());
       const p = await window.OCR_PADDLE.baca(kanvas, kabar);
-      mesin.push({ mesin: `PaddleOCR PP-OCRv4 (peramban, ${p.ep === 'webgpu' ? 'WebGPU' : 'WASM'})`, teks: p.teks });
-      return '';
+      mesin.push({ mesin: `PaddleOCR PP-OCRv4 (peramban, ${p.ep.replace('webgpu', 'WebGPU').replace('wasm', 'WASM').replace('+', ' lalu ')})`, teks: p.teks });
+      return catatanGpu(p);
     } catch (e) {
       return 'PaddleOCR peramban tidak dapat dijalankan di perangkat ini (' + ((e && e.message) || e) + '); hasil memakai Tesseract.js.';
     }
@@ -146,5 +150,5 @@ window.OCR = (function () {
     hasil.suara = window.EKSTRAK.pungutSuara(hasil.mesin);
     return hasil;
   }
-  return Object.freeze({ baca, statusLaptop, otsu, pdfjs });
+  return Object.freeze({ baca, statusLaptop, otsu, pdfjs, catatanGpu });
 })();

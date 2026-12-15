@@ -691,7 +691,7 @@
     bukaDialog('Unduh Excel (susunan IRL)', T.eksporIrl(n), T.kakiEksporIrl(n));
   }
   async function unduhIrl() {
-    const daftar = data().somasi.filter(cocokFilter), rekening = $('#irl-rekening').checked, tanggal = new Date().toLocaleDateString('sv-SE');   // yyyy-mm-dd waktu setempat
+    const daftar = data().somasi.filter(cocokFilter), rekening = $('#irl-rekening').checked, tanggal = D.hariIni();
     const isi = window.EKSPOR_IRL.buat(daftar, { rekening, tanggal });
     await catat('ekspor-excel-irl', '', `${daftar.length} perkara diekspor ke Excel susunan IRL (tanpa enkripsi, nomor rekening ${rekening ? 'LENGKAP' : 'tersamar'})`); await simpanSekarang();
     unduh(`irl-somasi-${tanggal}-rekening-${rekening ? 'lengkap' : 'tersamar'}.xlsx`, isi, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
