@@ -21,7 +21,8 @@ window.PANDUAN = (function () {
       <li><b>＋ Somasi baru</b>: isi rekanan, proyek, tingkat, nomor/tanggal surat, tenggat, nilai, lalu Simpan.</li>
       <li><b>Tindak lanjut</b>: klik nama rekanan › <b>Ubah / tambah tindak lanjut</b>; riwayat tampil sebagai linimasa.</li>
       <li><b>Status Selesai</b> membuat saldo terbuka nol. <b>Hapus</b> wajib disertai alasan (tercatat di jejak audit).</li>
-      <li><b>Unduh CSV</b> untuk Excel. Berkas CSV tidak terenkripsi: simpan di lokasi aman.</li></ul>`],
+      <li><b>Unduh CSV</b> untuk Excel. Berkas CSV tidak terenkripsi: simpan di lokasi aman.</li>
+      <li><b>Unduh Excel (IRL)</b>: ringkasan per perkara dan rincian per invoice atau surat dengan 36 kolom IRL, sesuai saringan. Nomor rekening disamarkan (4 digit terakhir) kecuali dicentang; catatan bebas disamarkan otomatis, jadi periksa sebelum berkas dibagikan. Berkas tidak terenkripsi.</li></ul>`],
     ['lokasi', 'Lokasi Tagihan', `<ul>
       <li><b>Isi data</b>: unduh/ekspor lembar register lokasi tagihan ke .xlsx, lalu buka <b>Impor Excel</b>. Kolom dikenali dari judulnya (Tanggal masuk, Berkas, No Reg, Rekanan, Proyek, Tanggal, Status, KET, PIC, KET kedua = alasan, Nilai).</li>
       <li><b>Impor ulang</b> aman: data yang sama tidak digandakan; bila tanggal status di sumber lebih baru, lokasi/status diperbarui dan posisi lama disimpan di <b>Riwayat perubahan</b>.</li>

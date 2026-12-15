@@ -65,7 +65,7 @@ window.TAMPIL = (function () {
     const proyek = Array.from(new Set(data.somasi.map(r => r.proyek).filter(Boolean))).sort();
     return `<section class="ms-kartu">
       <div class="baris-btn tanpa-cetak"><button type="button" class="btn utama-btn" data-aksi="tambah">＋ Somasi baru</button>
-        <a class="btn" href="#ocr">Dari scan (OCR)</a><a class="btn" href="#impor">Impor Excel</a><button type="button" class="btn" data-aksi="csv">Unduh CSV</button></div>
+        <a class="btn" href="#ocr">Dari scan (OCR)</a><a class="btn" href="#impor">Impor Excel</a><button type="button" class="btn" data-aksi="csv">Unduh CSV</button><button type="button" class="btn" data-aksi="irl">Unduh Excel (IRL)</button></div>
       <div class="saring" role="search"><label>Cari<input type="search" id="f-cari" value="${esc(f.cari)}" placeholder="rekanan, proyek, nomor surat…"></label>
         <label>Status<select id="f-status">${opsi(['', ...D.STATUS], f.status, v => v || 'Semua')}</select></label>
         <label>Tingkat<select id="f-tingkat">${opsi(['', ...D.TINGKAT], f.tingkat, v => v || 'Semua')}</select></label>
@@ -73,6 +73,15 @@ window.TAMPIL = (function () {
         <label>Verifikasi<select id="f-verifikasi">${opsi(['', 'perlu', 'sudah'], f.verifikasi || '', v => ({ '': 'Semua', perlu: 'Perlu verifikasi', sudah: 'Sudah terverifikasi' })[v])}</select></label></div>
       <div id="tabel-daftar"></div></section>`;
   }
+
+  function eksporIrl(n) {
+    if (!n) return '<p>Tidak ada perkara yang cocok dengan saringan. Ubah saringan di Daftar Somasi, lalu coba lagi.</p>';
+    return `<p>${n} perkara sesuai saringan saat ini. Isi berkas: ringkasan satu baris per perkara, rincian per invoice atau surat dengan 36 kolom IRL, dan keterangan.</p>
+      <p>Berkas ini <b>rahasia dan tidak terenkripsi</b>. Simpan hanya di lokasi yang aman.</p>
+      <p><label class="cek"><input type="checkbox" id="irl-rekening"> Tampilkan nomor rekening lengkap</label></p>
+      <p class="bantu">Bila tidak dicentang, nomor rekening disamarkan (4 digit terakhir). Catatan bebas disamarkan otomatis; periksa sebelum berkas dibagikan.</p>`;
+  }
+  const kakiEksporIrl = n => `<button type="button" class="btn" data-aksi="tutup-dialog">Batal</button>${n ? '<button type="button" class="btn utama-btn" data-aksi="irl-unduh">Unduh Excel</button>' : ''}`;
 
   const KOLOM_TABEL = [['tglSurat', 'Tgl surat'], ['rekanan', 'Rekanan'], ['proyek', 'Proyek'], ['tingkat', 'Tingkat'], ['nilaiTuntutan', 'Tuntutan', 1], ['dibayar', 'Dibayar', 1], ['saldo', 'Saldo terbuka', 1], ['status', 'Status'], ['risiko', 'Risiko'], ['pic', 'PIC']];
   function tabelDaftar(baris, urut, kini) {
@@ -300,5 +309,5 @@ window.TAMPIL = (function () {
       <section class="ms-kartu"><h2>Mode penyimpanan</h2><p>${esc(mode)}</p></section>`;
   }
 
-  return Object.freeze({ esc, antrian, ringkasan, grafik, daftar, tabelDaftar, formSomasi, detail, rincian, impor, pratinjauImpor, ocr, hasilOcr, laporan, tataKelola, pengaturan });
+  return Object.freeze({ esc, antrian, ringkasan, grafik, daftar, eksporIrl, kakiEksporIrl, tabelDaftar, formSomasi, detail, rincian, impor, pratinjauImpor, ocr, hasilOcr, laporan, tataKelola, pengaturan });
 })();

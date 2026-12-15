@@ -6,7 +6,7 @@
   const S = window.SIMPAN, K = window.KRIPTO;
   // Modul isi aplikasi dimuat setelah layar kunci tampil (saat kolom sandi difokus / formulir dikirim), agar layar kunci ringan.
   let D = window.DATA, T = window.TAMPIL, janjiModul = null;
-  const MODUL = ['js/data.js', 'js/xlsx.js', 'js/ekstrak.js', 'js/ocr.js', 'js/drive.js', 'js/grafik.js', 'js/tampilan.js', 'js/arsip.js', 'js/panduan.js'];
+  const MODUL = ['js/data.js', 'js/xlsx.js', 'js/ekspor-irl.js', 'js/ekstrak.js', 'js/ocr.js', 'js/drive.js', 'js/grafik.js', 'js/tampilan.js', 'js/arsip.js', 'js/panduan.js'];
   // Penanda versi dari situs publik (diisi alat/bangun_online.py) agar peramban tidak memakai JS lama dari cache.
   const VERSI = ((document.querySelector('meta[name="versi-aset"]') || {}).content || '').replace(/[^\w]/g, '');
   function muatSatu(src) {
@@ -656,7 +656,7 @@
 
   // ------------------------------------------------------------------ delegasi peristiwa
   const AKSI = {
-    'tutup-dialog': () => dlg.close(), tambah: () => bukaForm(null), csv: unduhCSV,
+    'tutup-dialog': () => dlg.close(), tambah: () => bukaForm(null), csv: unduhCSV, irl: bukaEksporIrl, 'irl-unduh': unduhIrl,
     ubah: b => { const r = data().somasi.find(x => x.id === b.dataset.id); if (r) bukaForm(r); },
     'simpan-somasi': b => simpanSomasi(b.dataset.id), hapus: b => hapusSomasi(b.dataset.id),
     'impor-terapkan': terapkanImpor, 'impor-batal': () => { st.imporBaris = null; st.imporArsip = null; st.lembar = []; pasang($('#impor-hasil'), ''); },
@@ -684,6 +684,18 @@
     if (!confirm('CSV berisi data RAHASIA tanpa enkripsi. Simpan hanya di lokasi yang aman. Lanjutkan?')) return;
     await catat('ekspor-csv', '', 'Daftar somasi diekspor ke CSV (tanpa enkripsi)'); await simpanSekarang();
     unduh(`monitoring-somasi-${D.hariIni()}.csv`, D.keCSV(data().somasi.filter(cocokFilter)), 'text/csv;charset=utf-8');
+  }
+  /** Ekspor Excel susunan IRL: rekening tersamar kecuali dinyalakan di dialog ini; pilihannya tidak disimpan. */
+  function bukaEksporIrl() {
+    const n = data().somasi.filter(cocokFilter).length;
+    bukaDialog('Unduh Excel (susunan IRL)', T.eksporIrl(n), T.kakiEksporIrl(n));
+  }
+  async function unduhIrl() {
+    const daftar = data().somasi.filter(cocokFilter), rekening = $('#irl-rekening').checked, tanggal = new Date().toLocaleDateString('sv-SE');   // yyyy-mm-dd waktu setempat
+    const isi = window.EKSPOR_IRL.buat(daftar, { rekening, tanggal });
+    await catat('ekspor-excel-irl', '', `${daftar.length} perkara diekspor ke Excel susunan IRL (tanpa enkripsi, nomor rekening ${rekening ? 'LENGKAP' : 'tersamar'})`); await simpanSekarang();
+    unduh(`irl-somasi-${tanggal}-rekening-${rekening ? 'lengkap' : 'tersamar'}.xlsx`, isi, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    dlg.close();
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-aksi]'), u = e.target.closest('[data-urut]');
