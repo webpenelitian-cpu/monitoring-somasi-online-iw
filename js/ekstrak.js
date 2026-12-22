@@ -117,13 +117,15 @@ window.EKSTRAK = (function () {
     [/\bdengan\s+ini\b/i, 3],
     [/\b(?:saudara|anda|bapak|ibu)\b[^.]{0,60}\b(?:tidak|wajib|harus|belum)\b/i, 3],
     [/\b(?:kontrak|perjanjian|spk|klausul|disepakati|pihak\s+(?:pertama|kedua)|pasal(?!\s+\d+[^,;]{0,40}\bKUH)|pemeliharaan|garansi|retensi|pelaksanaan|dilaksanakan|melaksanakan|diselesaikan|pengerjaan|(?<!(?:telah|sudah)\s)jatuh\s+tempo)\b/i, -3],
-    [/\b(?:berjanji|menjanjikan|(?:surat|rapat|somasi)\s+tersebut|(?:namun|tetapi|tapi)\s+tidak|mohon\s+maaf)\b/i, -8],
+    [/\b(?:berjanji|menjanjikan|(?:sejak|melalui)\s+(?:surat|rapat|somasi)\s+tersebut|(?:dalam|pada)\s+(?:surat|rapat|somasi)\s+tersebut\s+(?:saudara|anda|bapak|ibu|kami)|(?:namun|tetapi|tapi)\s+tidak|(?:saudara|anda|bapak|ibu)\s+mohon\s+maaf|mohon\s+maaf\s+(?:atas\s+keterlambatan|dan\s+(?:meminta|berjanji)))\b/i, -8],
     [/\b(?:sejak|setelah|sesudah|terhitung|dari)\b[^.]{0,40}\b(?:invoice|faktur|tagihan|kwitansi|berita\s+acara|bast|serah\s+terima)\b/i, -3]
   ];
   /* "dalam 90 hari terakhir", "3 kali dalam satu minggu": bukan tenggat. */
   const BUKAN_BATAS = (t, i, j) => /^\s+(?:ini|terakhir|belakangan)\b/i.test(t.slice(j, j + 20)) || /\b(?:kali|hari|jam)\s*$/i.test(t.slice(Math.max(0, i - 8), i));
+  /* Alasan di depan ("berjanji ... namun tidak ditepati, maka kami menuntut ...") tidak ikut menilai tuntutannya. */
+  const ALASAN = /^[\s\S]*\b(?:berjanji|menjanjikan|(?:namun|tetapi|tapi)\s+tidak)\b[\s\S]*?(?=(?<!\b(?:setelah|sesudah|ketika|saat|sejak|(?:pada|di)\s+bulan\s+[a-z]+)\s)\bkami\s+(?:[a-z]+\s+)?(?:(?:me)?minta|mohon|menuntut|mendesak|memperingatkan|menegur|(?:mem)?beri(?:kan)?)\b|\bmohon\b(?!\s+maaf))/i;
   function skorTenggat(t, i, j) {
-    const kalimat = t.slice(Math.max(0, i - 200), i).split(BATAS_KALIMAT).pop() + ' ' + t.slice(j - 2, j + 120).split(BATAS_KALIMAT)[0];
+    const kalimat = t.slice(Math.max(0, i - 200), i).split(BATAS_KALIMAT).pop().replace(ALASAN, '') + ' ' + t.slice(j - 2, j + 120).split(BATAS_KALIMAT)[0];
     return BOBOT.reduce((n, [re, b]) => n + (re.test(kalimat) ? b : 0), 0);
   }
   const SEJAK_TGL_SURAT = /^[^.]{0,30}\b(?:sejak|dari|setelah|mulai)\s+(?:tanggal\s+(?:di[a-z]+nya\s+)?(?<!diterimanya\s)(?:surat|somasi|teguran)(?![^.]{0,30}terima)|(?:surat|somasi|teguran)\s+(?:ini\s+)?di(?:buat|keluarkan|terbitkan))/i;
@@ -150,8 +152,8 @@ window.EKSTRAK = (function () {
     for (const m of t.matchAll(RE_HARI)) tambah(m, calonHari(m));
     for (const m of t.matchAll(RE_SAMPAI)) tambah(m, { hari: 0, jenis: '', tgl: isoDari(m[1]), beda: '' });
     const [p = { hari: 0, jenis: '', tgl: '', beda: '' }] = calon.filter(c => c.skor > 0).sort((a, b) => b.lengkap - a.lengkap || b.skor - a.skor || b.i - a.i);
-    const lain = new Set(calon.filter(c => c.hari !== p.hari || c.jenis !== p.jenis || c.tgl !== p.tgl).map(c => `Waktu lain di surat, tidak dipakai sebagai tenggat: “${c.kutipan}”.`));
-    return { hari: p.hari, jenis: p.jenis, tgl: p.tgl, catatan: [...catatanTenggat(p, t), ...Array.from(lain).slice(0, 5)].filter(Boolean) };
+    const lain = new Set(calon.sort((a, b) => b.skor - a.skor || a.i - b.i).filter(c => c.hari !== p.hari || c.jenis !== p.jenis || c.tgl !== p.tgl).map(c => `Waktu lain di surat, tidak dipakai sebagai tenggat: “${c.kutipan}”.`));
+    return { hari: p.hari, jenis: p.jenis, tgl: p.tgl, catatan: [...catatanTenggat(p, t), ...Array.from(lain).slice(0, 10), lain.size > 10 && `${lain.size - 10} waktu lain di surat tidak ditampilkan; periksa dokumennya.`].filter(Boolean) };
   }
 
   /** Tenggat yang disimpan. Hari kerja TIDAK dihitung otomatis (cara menghitungnya belum punya dasar tertulis): petugas mengisi tanggalnya.
