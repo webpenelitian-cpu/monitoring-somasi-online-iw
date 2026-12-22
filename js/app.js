@@ -357,8 +357,14 @@
   function catatanDariForm(lama, f) {
     const tetap = lama ? { id: lama.id, dibuat: lama.dibuat, tindakLanjut: lama.tindakLanjut.slice() } : { id: '', dibuat: '', tindakLanjut: [] };
     const r = D.normal(Object.assign({}, lama || {}, f, tetap, { diubah: new Date().toISOString() }));
+    if (lama) r.verifikasi = window.EKSTRAK.sisipTanda(r.verifikasi, window.EKSTRAK.pisahTanda(lama.verifikasi).tanda);
     if (f['tl-uraian']) r.tindakLanjut.push({ tgl: D.tglSah(f['tl-tgl']) ? f['tl-tgl'] : D.hariIni(), uraian: f['tl-uraian'].slice(0, 600), noSurat: (f['tl-no'] || '').slice(0, 120) });
     if (f['sl-tgl'] || f['sl-no']) tambahSuratLanjutan(r, f);
+    return tenggatDiketik(lama, r);
+  }
+  /** Tenggat yang diketik sendiri tidak bertanda netral. */
+  function tenggatDiketik(lama, r) {
+    if (lama && lama.tenggat !== r.tenggat) r.verifikasi = D.tanpaTandaNetral(r.verifikasi);
     return r;
   }
   /** Surat lanjutan dari formulir: masuk riwayat surat; nilai yang berbeda ditandai perlu verifikasi (tidak menimpa). */
@@ -577,6 +583,17 @@
     await simpanSekarang();
     bukaDetail(r.id); if (location.hash === '#daftar') isiTabel();
   }
+  /** Hanya tanda tenggat yang dihapus; catatan verifikasi lain tetap (P-0354). */
+  async function tenggatCocok(b) {
+    const r = data().somasi.find(x => x.id === b.dataset.id);
+    if (!r) return;
+    const waktu = r.tenggat ? D.tglPanjang(r.tenggat) : '(tanggal belum diisi)';
+    if (!confirm(`Tenggat ${waktu} sudah dicocokkan dengan surat aslinya?`)) return;
+    r.verifikasi = window.EKSTRAK.buangTandaTenggat(r); r.diubah = new Date().toISOString();
+    await catat('tenggat-dicocokkan', r.id, `${r.rekanan || r.asalSurat}: tenggat ${waktu} dicocokkan dengan surat oleh ${st.oleh}`);
+    await simpanSekarang();
+    bukaDetail(r.id); if (location.hash === '#daftar') isiTabel();
+  }
   /** Tombol Google Drive: token diminta langsung di dalam klik (jendela izin Google), lalu Picker, lalu unduh. */
   function ambilDrive(jenis) {
     const kabar = jenis === 'excel' ? t => pasang($('#impor-hasil'), t ? `<p class="ms-pesan info" role="status">${T.esc(t)}</p>` : '') : t => kabarOcr(t);
@@ -602,6 +619,15 @@
       tempat.append(c);
     }
   }
+  /** Tenggat dari aplikasi bertanda sampai petugas mencocokkannya; tanda netral hanya bila tenggat perkara memang dari surat ini (P-0354). */
+  function tandaiTenggat(tujuan, tg, f, suara) {
+    const E = window.EKSTRAK, waktu = tg.tenggat ? D.tglPanjang(tg.tenggat) : tg.uraian && `${Number(f.tenggatHari)} hari`, sama = tujuan.tenggat === tg.tenggat;
+    if (!waktu) return;
+    const tanda = E.tandaUntuk(f, suara, waktu);
+    tujuan.verifikasi = sama ? E.sisipTanda(D.tanpaTandaNetral(tujuan.verifikasi), tanda) : E.sisipTanda(tujuan.verifikasi, catatanSaja(tanda));
+  }
+  const catatanSaja = tanda => tanda.filter(c => D.tanpaTandaNetral(c));
+  const jejakTenggat = ({ periksa, lunak, calon }) => (periksa.length ? `; tenggat berperingatan (${calon.length} calon)` : lunak.length ? '; tenggat belum pasti' : '');
   async function simpanOcr(ev) {
     ev.preventDefault();
     if (!$('#ocr-setuju').checked) { alert('Centang pernyataan verifikasi terlebih dahulu.'); return; }
@@ -613,8 +639,9 @@
       nilaiTuntutan: D.angka(f.nilaiTuntutan), tenggat: tg.tenggat, verifikasi: tg.verifikasi, sumber: `OCR ${h.jalur}: ${st.ocr.berkas.name} · sha256 ${h.sha256}`,
       tindakLanjut: [{ tgl: f.tglTerima, uraian: 'Somasi diterima dan dicatat dari scan (OCR terverifikasi manusia)' + (tg.uraian ? '; ' + tg.uraian : ''), noSurat: f.noSurat }] });
     const tujuan = simpanSuratOcr(r);
+    tandaiTenggat(tujuan, tg, f, h.suara);
     st.ocr.item.status = 'tersimpan'; st.ocr.item.idSomasi = tujuan.id; st.ocr.item.berkas = null; st.ocr.item.h = null;
-    await catat(tujuan === r ? 'tambah-ocr' : 'ocr-surat-lanjutan', tujuan.id, `${r.rekanan}: ${r.tingkat} ${D.rupiah(r.nilaiTuntutan)} dari scan ${st.ocr.berkas.name}; diverifikasi ${st.oleh}; mesin: ${h.suara.mesin.join(', ')}${h.suara.tenggat.periksa.length ? `; tenggat berperingatan (${h.suara.tenggat.calon.length} calon)` : ''}${tidakSepakat.length ? '; dikoreksi/diperiksa manual: ' + tidakSepakat.join(', ') : ''}`);
+    await catat(tujuan === r ? 'tambah-ocr' : 'ocr-surat-lanjutan', tujuan.id, `${r.rekanan}: ${r.tingkat} ${D.rupiah(r.nilaiTuntutan)} dari scan ${st.ocr.berkas.name}; diverifikasi ${st.oleh}; mesin: ${h.suara.mesin.join(', ')}${jejakTenggat(h.suara.tenggat)}${tidakSepakat.length ? '; dikoreksi/diperiksa manual: ' + tidakSepakat.join(', ') : ''}`);
     await simpanSekarang();
     st.ocr = null; pasang($('#ocr-hasil'), '');
     if (st.antrian.some(a => ['siap', 'menunggu', 'dibaca'].includes(a.status))) { tampilBerikut(); renderAntrian(); return; }
@@ -674,7 +701,7 @@
     'arsip-hapus': b => hapusArsip(b.dataset.jenis, b.dataset.id),
     'arsip-lagi': () => { st.batasArsip += 200; isiTabelArsip(location.hash.slice(1).split('/')[0]); },
     cadangan, cetak: () => window.print(), 'ocr-batal': lewatiOcr, 'ocr-tgl': b => { $('#o-tglSurat').value = b.dataset.v; },
-    'tandai-terverifikasi': tandaiTerverifikasi,
+    'tandai-terverifikasi': tandaiTerverifikasi, 'tenggat-cocok': tenggatCocok,
     // Buka/tutup nomor rekening pada tabel rincian ini saja; tidak disimpan (render ulang/kunci = tersamar lagi).
     rekening: b => {
       const r = data().somasi.find(x => x.id === b.dataset.id), wadah = b.closest('[data-rincian]');

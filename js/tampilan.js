@@ -84,11 +84,19 @@ window.TAMPIL = (function () {
   const kakiEksporIrl = n => `<button type="button" class="btn" data-aksi="tutup-dialog">Batal</button>${n ? '<button type="button" class="btn utama-btn" data-aksi="irl-unduh">Unduh Excel</button>' : ''}`;
 
   const KOLOM_TABEL = [['tglSurat', 'Tgl surat'], ['rekanan', 'Rekanan'], ['proyek', 'Proyek'], ['tingkat', 'Tingkat'], ['nilaiTuntutan', 'Tuntutan', 1], ['dibayar', 'Dibayar', 1], ['saldo', 'Saldo terbuka', 1], ['status', 'Status'], ['risiko', 'Risiko'], ['pic', 'PIC']];
+  /* Ikon dan kata, bukan warna saja. Netral memakai lencana biasa karena bukan peringatan (P-0354). */
+  const LENCANA_TENGGAT = { merah: ['r4', '⚠ Periksa tenggat'], lunak: ['verif', '⚠ Belum pasti'], netral: ['', '○ Belum dicocokkan dengan surat'] };
+  const lencanaTenggat = (r, awalan = '') => window.EKSTRAK.statusTenggat(r).map(k => ` <span class="lencana${LENCANA_TENGGAT[k][0] && ' ' + LENCANA_TENGGAT[k][0]}">${LENCANA_TENGGAT[k][1].replace(/Belum/, x => (awalan ? awalan + 'belum' : x))}</span>`).join('');
+  /** Tanda tenggat disebut tersendiri; catatan verifikasi lain tetap "perlu verifikasi". */
+  function lencanaVerifikasi(r) {
+    const lain = window.DATA.tanpaTandaNetral(window.EKSTRAK.buangTandaTenggat(r));
+    return lencanaTenggat(r, 'Tenggat ') + (lain ? ` <span class="lencana verif" title="${esc(lain)}">perlu verifikasi</span>` : '');
+  }
   function tabelDaftar(baris, urut, kini) {
     const kepala = KOLOM_TABEL.map(([k, l, a]) => `<th${a ? ' class="angka"' : ''} aria-sort="${urut.kol === k ? (urut.naik ? 'ascending' : 'descending') : 'none'}"><button type="button" data-urut="${k}">${esc(l)}${urut.kol === k ? (urut.naik ? ' ▲' : ' ▼') : ''}</button></th>`).join('');
     const isi = baris.map(r => `<tr><td>${esc(D.tglPanjang(r.tglSurat))}</td><td><a href="#somasi/${esc(r.id)}">${esc(r.rekanan || r.asalSurat || '(tanpa nama)')}</a>${r.asalSurat && r.asalSurat !== r.rekanan ? `<br><small>${esc(r.asalSurat)}</small>` : ''}</td>
       <td>${esc(r.proyek)}</td><td>${esc(r.tingkat)}${r.surat.length > 1 ? `<br><small>${r.surat.length} surat</small>` : ''}</td><td class="angka">${esc(D.rupiah(r.nilaiTuntutan))}</td><td class="angka">${esc(D.rupiah(r.dibayar))}</td>
-      <td class="angka">${esc(D.rupiah(D.saldoTerbuka(r)))}</td><td><span class="lencana ${esc(r.status.split(' ')[0])}">${esc(r.status)}</span>${D.lewatTenggat(r, kini) ? ' <span class="lencana r4">lewat tenggat</span>' : ''}${r.verifikasi ? ' <span class="lencana verif" title="' + esc(r.verifikasi) + '">perlu verifikasi</span>' : ''}</td>
+      <td class="angka">${esc(D.rupiah(D.saldoTerbuka(r)))}</td><td><span class="lencana ${esc(r.status.split(' ')[0])}">${esc(r.status)}</span>${D.lewatTenggat(r, kini) ? ' <span class="lencana r4">lewat tenggat</span>' : ''}${lencanaVerifikasi(r)}</td>
       <td>${D.aktif(r) ? lencanaRisiko(D.risiko(r, kini)) : '—'}</td><td>${esc(r.pic)}</td></tr>`).join('');
     const total = baris.reduce((s, r) => s + D.saldoTerbuka(r), 0);
     return `<p class="bantu" role="status">${baris.length} somasi · saldo terbuka ${esc(D.rupiah(total))}</p>
@@ -109,7 +117,7 @@ window.TAMPIL = (function () {
       ${txt('pic', 'PIC')}<label>Posisi tagihan (Pedoman bag. 3)<select name="posisi">${opsi(Object.keys(D.POSISI), r.posisi, k => D.POSISI[k])}</select></label>
       ${skala('kemungkinan', 'Kemungkinan eskalasi (1–5)')}${skala('dampak', 'Dampak (1–5)')}
       <label class="lebar">Keterangan<textarea name="ket" maxlength="2000">${esc(r.ket)}</textarea></label>
-      <label class="lebar">Perlu verifikasi (kosongkan bila sudah dicek dengan dokumen asli)<textarea name="verifikasi" maxlength="1000" placeholder="mis. nilai di surat ke-2 berbeda dengan surat pertama">${esc(r.verifikasi)}</textarea></label>
+      <label class="lebar">Perlu verifikasi (kosongkan bila sudah dicek dengan dokumen asli)<textarea name="verifikasi" maxlength="1000" placeholder="mis. nilai di surat ke-2 berbeda dengan surat pertama">${esc(window.EKSTRAK.pisahTanda(r.verifikasi).catatan)}</textarea></label>
       <fieldset class="lebar"><legend>Tambah surat lanjutan (somasi berikutnya untuk utang yang sama)</legend><div class="form">
         <label>Tanggal surat<input type="date" name="sl-tgl"></label><label>Nomor surat<input type="text" name="sl-no" maxlength="120"></label>
         <label>Tingkat<select name="sl-tingkat">${opsi(D.TINGKAT, 'Somasi II')}</select></label><label>Nilai dituntut (Rp)<input type="text" inputmode="decimal" name="sl-nilai" placeholder="0"></label>
@@ -119,16 +127,17 @@ window.TAMPIL = (function () {
     </form>`;
   }
 
+  const tandaDetail = r => (window.EKSTRAK.statusTenggat(r).length ? `${lencanaTenggat(r)} <button type="button" class="btn" data-aksi="tenggat-cocok" data-id="${esc(r.id)}">Sudah dicocokkan dengan surat</button>` : '');
   function detail(r, kini) {
     const ri = D.risiko(r, kini);
     const tl = r.tindakLanjut.length ? `<ol class="linimasa">${r.tindakLanjut.map(t => `<li><b>${esc(t.tgl ? D.tglPanjang(t.tgl) : 'Tanpa tanggal')}</b>${t.noSurat ? ` · <small>${esc(t.noSurat)}</small>` : ''}<br>${esc(t.uraian)}</li>`).join('')}</ol>` : '<p>Belum ada tindak lanjut tercatat.</p>';
     const surat = r.surat.length ? `<ol class="linimasa">${r.surat.map((s, i) => `<li><b>Surat ${i + 1} · ${esc(s.tingkat)}</b> · ${esc(s.tgl ? D.tglPanjang(s.tgl) : 'tanpa tanggal')}${s.noSurat ? ` · <small>${esc(s.noSurat)}</small>` : ''}<br>${s.nilai ? 'Dituntut ' + esc(D.rupiah(s.nilai)) : ''}${s.tenggat ? ' · tenggat ' + esc(D.tglPanjang(s.tenggat)) : ''}${s.pengirim ? `<br><small>${esc(s.pengirim)}</small>` : ''}</li>`).join('')}</ol>` : '<p>Belum ada surat tercatat.</p>';
-    const verif = r.verifikasi ? `<div class="ms-pesan verif-kotak" role="note"><b>Perlu verifikasi:</b> ${esc(r.verifikasi)}<p class="baris-btn"><button type="button" class="btn" data-aksi="tandai-terverifikasi" data-id="${esc(r.id)}">Tandai sudah diverifikasi</button></p></div>` : '';
+    const catatan = window.DATA.tanpaTandaNetral(r.verifikasi), verif = catatan ? `<div class="ms-pesan verif-kotak" role="note"><b>Perlu verifikasi:</b> ${esc(catatan)}<p class="baris-btn"><button type="button" class="btn" data-aksi="tandai-terverifikasi" data-id="${esc(r.id)}">Tandai sudah diverifikasi</button></p></div>` : '';
     const baris = [['Pengirim', r.asalSurat], ['Proyek', r.proyek], ['Tingkat', r.tingkat], ['Perihal', r.perihal], ['Nomor surat', r.noSurat], ['No. agenda', r.noAgenda],
-      ['Tanggal surat', D.tglPanjang(r.tglSurat)], ['Diterima', D.tglPanjang(r.tglTerima)], ['Tenggat tanggapan', D.tglPanjang(r.tenggat)], ['Nilai tuntutan', D.rupiah(r.nilaiTuntutan)],
+      ['Tanggal surat', D.tglPanjang(r.tglSurat)], ['Diterima', D.tglPanjang(r.tglTerima)], ['Tenggat tanggapan', !r.tenggat && window.EKSTRAK.statusTenggat(r).length ? 'tanggal belum diisi' : D.tglPanjang(r.tenggat)], ['Nilai tuntutan', D.rupiah(r.nilaiTuntutan)],
       ['Dibayar', D.rupiah(r.dibayar)], ['Saldo terbuka', D.rupiah(D.saldoTerbuka(r))], ['Status', r.status], ['Disposisi', r.disposisi], ['PIC', r.pic], ['Posisi tagihan', D.POSISI[r.posisi]],
       ['Risiko', `${ri.level} (${ri.k}×${ri.d}${ri.manual ? ', manual' : ', otomatis'})`], ['Keterangan', r.ket], ['Sumber data', r.sumber]];
-    return `${verif}<div class="grid-2"><div class="tabel-bungkus"><table><tbody>${baris.filter(b => b[1] && b[1] !== '-').map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
+    return `${verif}<div class="grid-2"><div class="tabel-bungkus"><table><tbody>${baris.filter(b => b[1] && b[1] !== '-').map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}${k === 'Tenggat tanggapan' ? tandaDetail(r) : ''}</td></tr>`).join('')}</tbody></table></div>
       <div><h3 class="judul-orn">Riwayat surat masuk (${r.surat.length})</h3>${surat}<h3 class="judul-orn">Riwayat tindak lanjut perusahaan</h3>${tl}</div></div>${rincian(r)}`;
   }
   /** Rincian sumber (baris register asli, mis. per invoice). Nomor rekening tersamar (4 digit terakhir) kecuali
@@ -226,8 +235,8 @@ window.TAMPIL = (function () {
     return `<input id="o-${k}" name="${k}" type="${tanggal ? 'date' : 'text'}" value="${esc(angka ? (v || '') : v)}"${angka ? ' inputmode="decimal"' : ''}>`;
   }
   /** Blok yang selalu tampil bila tenggat meragukan (P-0354), beserta semua waktu yang terbaca. */
-  function periksaTenggat({ periksa, calon }) {
-    if (!periksa.length) return '';
+  function periksaTenggat({ periksa, lunak, calon }) {
+    if (!periksa.length) return lunak.length ? `<p class="ms-pesan info" role="status"><b>⚠ Tenggat belum pasti.</b> ${esc(lunak.join(' '))} Cocokkan dengan surat.</p>` : '';
     const daftar = calon.length ? ` Semua waktu yang terbaca:<ul>${calon.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '';
     return `<div class="ms-pesan galat" role="alert"><b>Tenggat: periksa dengan surat.</b> ${esc(periksa.join(' '))}${daftar}</div>`;
   }

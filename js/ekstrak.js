@@ -83,9 +83,9 @@ window.EKSTRAK = (function () {
       const j = m.index + m[0].length, tgl = isoDari(m[1]);
       if (tgl) calon.push({ tgl, skor: skorTanggal(t, m.index, j), kutipan: potong(t, m.index - 40, j) });
     }
-    if (!calon.length) { const v = isoDari(t); return { tgl: v, lain: [], catatan: v ? [TANPA_POLA] : [] }; }
+    if (!calon.length) { const v = isoDari(t); return { tgl: v, yakin: false, lain: [], catatan: v ? [TANPA_POLA] : [] }; }
     const p = calon.reduce((a, b) => (b.skor > a.skor ? b : a)), tgl = p.skor < 0 ? '' : p.tgl;
-    return { tgl, lain: calon.filter(c => c.tgl !== tgl).map(({ tgl: v, kutipan }) => ({ tgl: v, kutipan })),
+    return { tgl, yakin: p.skor >= 3, lain: calon.filter(c => c.tgl !== tgl).map(({ tgl: v, kutipan }) => ({ tgl: v, kutipan })),
       catatan: tgl ? [p.skor < 3 && TANPA_POLA, calon.some(c => c.tgl !== tgl && c.skor === p.skor) && 'Ada lebih dari satu tanggal yang mungkin tanggal surat; cocokkan dengan dokumen.'].filter(Boolean) : [] };
   }
   function rekanan(t) {
@@ -141,6 +141,10 @@ window.EKSTRAK = (function () {
     /(?<!\b(?:menindaklanjuti|karena|mengingat|dengan)\s+)\bsomasi\s+(?:I{1,3}|pertama|kedua|ketiga)\s+kami\b/i,
     new RegExp(`^(?![\\s\\S]*\\b${KAMI_MINTA})[\\s\\S]*\\b(?:saudara|anda|bapak|ibu)\\b[\\s\\S]*\\b(?:berjanji|menjanjikan|meminta|memohon|mohon\\s+(?:diberi|maaf|kelonggaran|penundaan|waktu))\\b`, 'i')
   ];
+  /* Seperti BATAS_KALIMAT, tetapi dua huruf terakhir kalimat tidak ikut hilang ("abaikan." menjadi "abaik"). */
+  const BATAS_UTUH = new RegExp(BATAS_KALIMAT.source.replace('[A-Za-z0-9)]{2}', '(?<=[A-Za-z0-9)]{2})'));
+  /** Kalimat pertama utuh; BATAS_KALIMAT memakan dua huruf terakhirnya ("surat ini." menjadi "surat i", terbaca Surat I). */
+  const kalimatPertama = s => { const m = BATAS_KALIMAT.exec(s); return m ? s.slice(0, m.index + 2) : s; };
   const kalimatSebelum = (t, i) => t.slice(Math.max(0, i - 300), i).split(BATAS_KALIMAT).pop();
   const SEJAK_SURAT_INI = /^[^.,;]{0,20}\b(?:sejak|setelah|sesudah|terhitung|dari)\b[^.,;]{0,40}\b(?:surat|somasi|teguran|peringatan)(?:\s+[a-z]+)?\s+ini\b/i;
   const lampau = (t, i, j) => { const klausa = kalimatSebelum(t, i).split(POROS).pop(); return !SEJAK_SURAT_INI.test(t.slice(j, j + 90)) && LAMPAU.some(re => re.test(klausa)); };
@@ -148,19 +152,79 @@ window.EKSTRAK = (function () {
   const KATA_LAMPAU = new RegExp(`\\b(?:lalu|kemudian|sebelumnya|terdahulu|telah|sudah|pernah|berjanji|menjanjikan|(?:waktu|saat|kesempatan|ketika)\\s+itu|(?:somasi|surat|teguran|peringatan|rapat)\\s+tersebut|(?:surat|teguran|peringatan|so(?:m|rn)asi)\\s+(?:ke-?\\s?\\d|I{1,3}|pertama|kedua|ketiga)|so(?:m|rn)asi\\s+kami|${BULAN_LAIN})\\b`, 'i');
   /* Waktu dalam bentuk apa pun; yang tidak menjadi calon tetap dikutip di peringatan. */
   const WAKTU_APA_PUN = new RegExp(`(?:\\b\\d{1,3}\\s*${KURUNG}|\\b${KATA_BILANGAN})(?:har[il1]|hr|minggu|bulan|jam)\\b|\\bse(?:minggu|bulan|pekan)\\b|\\b(?:sampai(?:\\s+dengan)?|hingga|selambat\\S*|paling\\s+(?:lambat|lama)|batas\\s+akhir[^.]{0,30}|sebelum)\\s+(?:pada\\s+)?(?:tanggal\\s+|tgl\\.?\\s*)?(?:\\d|akhir)`, 'gi');
+  /* Lama garansi, jadwal, atau keterlambatan dan rentang "3 sampai 9" bukan waktu tanggapan; kata pemberian waktu di antaranya membatalkan pengecualian ini. */
+  const LAMA_BIASA = /\b(?:(?:ber)?garansi|pemeliharaan|pelaksanaan|jadwal|(?:ke)?terlambat(?:an)?|telat|(?:me|ter)nunggak|tertunggak|(?:ber)?umur)\b(?![^.;]*\b(?:beri\w*|waktu|tempo|tenggat|tenggang|batas|dalam|paling|sampai|hingga|sebelum|pembayaran|pelunasan|cicilan|minta|mohon|lunas\w*|bayar|hanya|cukup)\b)[^.,;]{0,40}$/i;
+  const BATAS_TERSIRAT = /^\s*(?:kerja|kalender)?\s*(?:lagi|saja|sejak|terhitung|setelah|sesudah)\b/i;
+  const RENTANG = (t, i, j) => !/^\d*\s*(?:\([^)]*\)\s*)?(?:hari|minggu|bulan|jam)\b/i.test(t.slice(j, j + 40)) && /\d\s*$/.test(t.slice(Math.max(0, i - 4), i)) && /^(?:sampai|hingga)/i.test(t.slice(i, j)) && !/^\d*\s*(?:jan|feb|mar|apr|mei|jun|jul|ag|sep|okt|oct|nov|des|dec|[/.-])/i.test(t.slice(j, j + 12));
+  const lamaBiasa = (t, i, j) => (LAMA_BIASA.test(t.slice(Math.max(0, i - 80), i)) && !BATAS_TERSIRAT.test(t.slice(j, j + 30))) || RENTANG(t, i, j);
   const waktuTakDikenali = (t, calon) => Array.from(t.matchAll(WAKTU_APA_PUN), m => ({ i: m.index, j: m.index + m[0].length }))
-    .filter(({ i, j }) => !BUKAN_BATAS(t, i, j) && !calon.some(c => i < c.j && j > c.i)).map(({ i, j }) => ({ kutipan: potong(t, i, j + 25), takDikenali: true }));
+    .filter(({ i, j }) => !BUKAN_BATAS(t, i, j) && !lamaBiasa(t, i, j) && !calon.some(c => i < c.j && j > c.i)).map(({ i, j }) => ({ kutipan: potong(t, i, j + 25), takDikenali: true }));
   const nilaiTenggat = c => [c.hari, c.jenis, c.tgl].join('|');
   /* Kronologi sering diikuti tuntutan tanpa waktu; j - 2 supaya titik tepat sesudah waktunya terbaca sebagai akhir kalimat. */
   const RE_KAMI_MINTA = new RegExp(KAMI_MINTA, 'i');
   const adaPermintaanSesudah = (t, { kutipan, j }) => Boolean(kutipan) && !SEJAK_SURAT_INI.test(t.slice(j, j + 90)) && RE_KAMI_MINTA.test(t.slice(j - 2).split(BATAS_KALIMAT).slice(1).join(' '));
+  /* Dua tingkat (P-0354 lanjutan): tenggat yang terisi hanya diam bila suratnya memberi bukti bahwa waktu itu berlaku sekarang. */
+  /* Kata tuntutannya harus dekat dengan "dengan ini"; "dengan ini kami lampirkan permintaan kasir ..." bukan bukti. */
+  const DENGAN_INI = /\b(?:(?:dengan|bersama)\s+ini|(?:melalui|lewat|dengan|dalam)\s+(?:surat|somasi|teguran|peringatan)(?:\s+[a-z]+)?\s+ini)\b[\s,]*(?:[a-z.]+\s+){0,4}?(?:(?:me)?minta|mohon|menuntut|mendesak|memperingatkan|menegur|(?:mem)?beri(?:kan)?|mengharapkan)\b(?![\s\S]*\bbahwa\b)/i;
+  const SYARAT = /\b(?:apabila|jika|bila|bilamana|kalau|jikalau|dalam\s+hal)\b/i;
+  const SEMULA = /\b(?:semula|awalnya|mulanya|tadinya|dahulu|dulu)\b/i;
+  const MENUNTUT = /\b(?:(?:me)?minta|mohon|menuntut|mendesak|memperingatkan|menegur|wajib|harus|harap|agar|segera)\b/i;
+  const SANGKALAN = /\b(?:tidak(?!\s+(?:mengurangi|menghapus|menghilangkan|mengesampingkan|akan|perlu)\b)|tak|belum|tanpa\s+(?:hasil|jawaban|kabar|tanggapan|balasan)|nihil|kosong|bungkam|diam|macet|gagal|gugur|hangus|percuma|sia-sia|(?:di)?cabut|batal|(?:di|mem)batalkan|menunggak|(?:di|meng)?abai(?:kan)?|terlampaui|terlewati|berlalu|berakhir|habis|dihentikan|ditolak|(?:kelonggaran|keringanan|kesempatan|tawaran|waktu)\b[^.]{0,40}\b(?:di)?tarik|(?:menarik|mencabut|membatalkan)\s+(?:kembali\s+)?(?:kelonggaran|keringanan|kesempatan|tawaran|waktu)|(?:sudah|telah|pun)\s+lewat|lewat(?=\s*[.,;]|\s+begitu)|ternyata)\b/i;
+  /* "Pesanan baru tidak kami layani", "tagihan itu belum dibayar": bukan sangkalan atas waktunya, cukup lunak. */
+  const SANGKALAN_LEMAH = /\btidak\s+kami\s+(?!terima\s+(?:jawab|balas|tanggap|kabar|bayar))[a-z]+|\b(?:tagihan|utang|hutang|kewajiban|invoice|faktur)\b[^.]{0,40}\bbelum\s+(?:juga\s+)?(?:dibayar|dilunasi)\b/gi;
+  const TUNTUT_LAGI = /\b(?:kami\s+(?:tuntut|tagih)|(?:wajib|harus)(?!\s+(?:(?:saudara|anda|bapak|ibu)\s+)?(?:ditransfer|disetor|dikirim|tanggung|ditanggung|menanggung)\b)|segera|menuntut|mendesak|menagih|menghendaki|memperingatkan|menegur|lunasi|bayarlah|bereskan|(?:(?:me)?minta|mohon)(?!\s+(?:bukti|perhatian|konfirmasi|maaf|kerja\s?sama)\b))\b/i;
+  /** Kalimat sesudah tenggat sampai salam penutup; kalimat bersyarat dan penutup tidak ikut dinilai. */
+  const kalimatSesudah = (t, j) => t.slice(j - 2, j + 1500).split(/\b(?:hormat\s+kami|salam)\b/i)[0].split(BATAS_UTUH).slice(1).filter(k => !SYARAT.test(k) && !/^\s*(?:demikian|atas\s+(?:perhatian|kerja))\b/i.test(k));
+  /** Sisa surat tidak menyangkal waktu itu dan tidak menuntut lagi. */
+  function sisaBersih(t, { j }, buang) {
+    const ekor = kalimatPertama(t.slice(j - 2, j + 200)).slice(2).split(SYARAT)[0];
+    return ![ekor, ...kalimatSesudah(t, j)].some((k, n) => SANGKALAN.test(k.replace(buang, '')) || (n > 0 && TUNTUT_LAGI.test(k)));
+  }
+  const bersyarat = (awal, ekor) => SYARAT.test(awal) && /\bkami\s+(?:akan|menempuh|mengajukan|menggugat|melaporkan)\b(?!\s+(?:mengenakan|menghitung|membebankan)\b)/i.test(ekor);
+  /* Tanggal menurut perdamaian, kesepakatan, atau jadwal cicilan bukan tenggat surat ini. */
+  const MENURUT_JANJI = /\b(?:menurut|sesuai|berdasarkan|dalam)\b[^.;]{0,30}\b(?:perdamaian|kesepakatan|persetujuan|perjanjian|jadwal|kontrak)\b|\b(?:angsuran|cicilan)\b/i;
+  const tanggalBaru = (p, tg, kalimat) => Boolean(tg.yakin && p.tgl > tg.tgl) && !MENURUT_JANJI.test(kalimat) && /\bkami\b|\b(?:wajib|harus|harap|mohon)\b/i.test(kalimat) && MENUNTUT.test(kalimat);
+  const SEKARANG = /\b(?:kini|sekarang|seketika|hari\s+ini\s+juga)\b/i;
+  /** Kalimat sesudahnya menyangkal waktu itu, atau menuntut pembayaran seketika. */
+  const disangkal = (t, p) => kalimatSesudah(t, p.j).some(k => SANGKALAN.test(k.replace(SANGKALAN_LEMAH, '')) || (SEKARANG.test(k) && TUNTUT_LAGI.test(k)));
+  function berbukti(t, p, tg, bersih) {
+    const awal = kalimatSebelum(t, p.i), ekor = ekorKalimat(t, p);
+    if (berlakuKini(t, p)) return true;
+    if (SEMULA.test(awal) || KATA_LAMPAU.test(awal) || dikutip(t, p)) return false;
+    return (!disangkal(t, p) && ((DENGAN_INI.test(awal) && !SANGKALAN.test(ekor.split(SYARAT)[0])) || bersyarat(awal, ekor))) || (bersih && tanggalBaru(p, tg, awal + ' ' + ekor));
+  }
+  /** -> {merah, lunak}: alasan tambahan untuk tenggat yang terisi tanpa bukti. */
+  function nilaiBukti(t, p, tg) {
+    if (!p.kutipan) return { merah: [], lunak: [] };
+    if (berbukti(t, p, tg, sisaBersih(t, p, ''))) return { merah: [], lunak: [] };
+    return sisaBersih(t, p, SANGKALAN_LEMAH) ? { merah: [], lunak: [`Surat tidak menyebut jelas bahwa “${p.kutipan}” dihitung dari surat ini.`] }
+      : { merah: ['Sesudah kalimat tenggat ada sangkalan atau tuntutan lain; waktu itu mungkin sudah tidak berlaku.'], lunak: [] };
+  }
+  const SUDAH = /\b(?:telah|sudah)\b/gi;
+  /* Bunyi surat lain yang dikutip bisa memuat "sejak surat ini" miliknya sendiri. */
+  const KUTIPAN = /\b(?:berbunyi|bunyi(?:nya)?|kutipan|mengutip|salinan)\b|“[^”]*$|^[^"]*"(?:[^"]*"[^"]*")*[^"]*$/i;
+  const KUTIPAN_BELAKANG = /\b(?:begitu(?:lah)?|demikian(?:lah)?|itulah)\s+(?:bunyi|isi|pesan|kata|ucapan)|\bsejak\b[^.]{0,40}\blisan\b/i;
+  const ekorKalimat = (t, p) => kalimatPertama(t.slice(p.j - 2, p.j + 200)).slice(2);
+  const dikutip = (t, p) => KUTIPAN.test(kalimatSebelum(t, p.i)) || KUTIPAN_BELAKANG.test(ekorKalimat(t, p));
+  const berlakuKini = (t, p) => Boolean(p.kutipan) && SEJAK_SURAT_INI.test(t.slice(p.j, p.j + 90)) && !dikutip(t, p);
+  const kalimatPenuh = (t, p) => kalimatSebelum(t, p.i) + ' ' + kalimatPertama(t.slice(p.i, p.j + 200));
+  const sudahSaja = (t, p) => !KATA_LAMPAU.test(kalimatPenuh(t, p).replace(SUDAH, ''));
+  const kataLampau = (t, p) => Boolean(p.kutipan) && KATA_LAMPAU.test(kalimatPenuh(t, p));
+  /** Tenggat yang dihitung sejak surat ini: waktu lain yang tidak dikenali dan "sudah/telah" biasa cukup tingkat lunak. */
+  function alasanLunak(takDikenali, p, t) {
+    if (!berlakuKini(t, p)) return [];
+    return [takDikenali.length > 0 && 'Ada waktu lain yang bentuknya tidak dikenali aplikasi.', kataLampau(t, p) && sudahSaja(t, p) && 'Kalimat tenggatnya juga memuat “sudah” atau “telah”.'].filter(Boolean);
+  }
+  function halLewat(t, p) {
+    if (!p.kutipan) return false;
+    return LAMPAU.some(re => re.test(kalimatSebelum(t, p.i))) || (kataLampau(t, p) && !(berlakuKini(t, p) && sudahSaja(t, p)));
+  }
   function alasanPeriksa(calon, takDikenali, p, t) {
-    const kalimat = p.kutipan ? kalimatSebelum(t, p.i) : '';
     return [adaPermintaanSesudah(t, p) && 'Sesudah kalimat tenggat masih ada permintaan lain; waktu itu mungkin dari surat terdahulu.',
-      takDikenali.length > 0 && 'Ada waktu yang bentuknya tidak dikenali aplikasi.',
+      takDikenali.length > 0 && !berlakuKini(t, p) && 'Ada waktu yang bentuknya tidak dikenali aplikasi.',
       new Set(calon.map(nilaiTenggat)).size > 1 && 'Surat memuat lebih dari satu waktu.',
       calon.some(c => c.lampau) && 'Ada waktu dari surat terdahulu, kronologi, atau janji; waktu itu tidak diisikan.',
-      p.kutipan && [KATA_LAMPAU, ...LAMPAU].some((re, k) => re.test(k ? kalimat : kalimat + ' ' + t.slice(p.i, p.j + 200).split(BATAS_KALIMAT)[0])) && 'Kalimat tenggatnya juga menyebut hal yang sudah lewat.',
+      halLewat(t, p) && 'Kalimat tenggatnya juga menyebut hal yang sudah lewat.',
       /^sebelum/i.test(p.kutipan || '') && 'Surat menulis “sebelum tanggal”; pastikan apakah tanggal itu sendiri masih termasuk.'].filter(Boolean);
   }
   const SEJAK_TGL_SURAT = /^[^.]{0,30}\b(?:sejak|dari|setelah|mulai)\s+(?:tanggal\s+(?:di[a-z]+nya\s+)?(?<!diterimanya\s)(?:surat|somasi|teguran)(?![^.]{0,30}terima)|(?:surat|somasi|teguran)\s+(?:ini\s+)?di(?:buat|keluarkan|terbitkan))/i;
@@ -178,7 +242,7 @@ window.EKSTRAK = (function () {
       beda: m[1] && kurung !== null && kurung !== hari ? `Angka dan terbilang tenggat berbeda: ${hari} dan “${potong(m[2], 0)}” (${kurung}).` : '' };
   }
   /** -> {hari, jenis: 'hari kerja'|'hari kalender'|'tidak disebut'|'', tgl, catatan, calon: semua waktu di surat, periksa: alasan peringatan}. */
-  function tenggat(t) {
+  function tenggat(t, tg) {
     const calon = [];
     const tambah = (m, c) => {
       const i = m.index, j = i + m[0].length;
@@ -187,9 +251,9 @@ window.EKSTRAK = (function () {
     for (const m of t.matchAll(RE_HARI)) tambah(m, calonHari(m));
     for (const m of t.matchAll(RE_SAMPAI)) tambah(m, { hari: 0, jenis: '', tgl: isoDari(m[1]), beda: '' });
     const [p = { hari: 0, jenis: '', tgl: '', beda: '' }] = calon.filter(c => c.skor > 0 && !c.lampau).sort((a, b) => b.lengkap - a.lengkap || b.skor - a.skor || b.i - a.i);
-    const takDikenali = waktuTakDikenali(t, calon);
+    const takDikenali = waktuTakDikenali(t, calon), bukti = nilaiBukti(t, p, tg);
     const lain = new Set(calon.sort((a, b) => b.skor - a.skor || a.i - b.i).filter(c => c.hari !== p.hari || c.jenis !== p.jenis || c.tgl !== p.tgl).map(c => `Waktu lain di surat, tidak dipakai sebagai tenggat: “${c.kutipan}”.`));
-    return { hari: p.hari, jenis: p.jenis, tgl: p.tgl, calon: calon.concat(takDikenali), periksa: alasanPeriksa(calon, takDikenali, p, t), catatan: [...catatanTenggat(p, t), ...Array.from(lain).slice(0, 10), lain.size > 10 && `${lain.size - 10} waktu lain di surat tidak ditampilkan; periksa dokumennya.`].filter(Boolean) };
+    return { hari: p.hari, jenis: p.jenis, tgl: p.tgl, calon: calon.concat(takDikenali), periksa: alasanPeriksa(calon, takDikenali, p, t).concat(bukti.merah), lunak: bukti.lunak.concat(alasanLunak(takDikenali, p, t)), catatan: [...catatanTenggat(p, t), ...Array.from(lain).slice(0, 10), lain.size > 10 && `${lain.size - 10} waktu lain di surat tidak ditampilkan; periksa dokumennya.`].filter(Boolean) };
   }
 
   /** Tenggat yang disimpan. Hari kerja TIDAK dihitung otomatis (cara menghitungnya belum punya dasar tertulis): petugas mengisi tanggalnya.
@@ -209,11 +273,11 @@ window.EKSTRAK = (function () {
   /** Satu teks -> isian. */
   function bacaSurat(teks) {
     const t = String(teks || '');
-    const nv = nilai(t), rapat = padat(t), tg = tanggal(rapat), tt = tenggat(rapat);
+    const nv = nilai(t), rapat = padat(t), tg = tanggal(rapat), tt = tenggat(rapat, tg);
     const mundur = tt.tgl && tg.tgl && tt.tgl < tg.tgl ? ['Tanggal tenggat lebih awal dari tanggal surat; periksa keduanya.'] : [];
     return { noSurat: nomorSurat(rapat), tglSurat: tg.tgl, perihal: perihal(t), rekanan: rekanan(t), proyek: proyek(t),
       tingkat: D.tebakTingkat(perihal(t) || t.slice(0, 3000)), nilaiTuntutan: nv.nilai, terbilangCocok: nv.terbilangCocok,
-      tenggatHari: tt.hari, tenggatJenis: tt.jenis, tenggatTgl: tt.tgl, tenggatCalon: tt.calon, tenggatPeriksa: tt.periksa.concat(mundur), tglLain: tg.lain, catatan: [...tt.catatan, ...mundur, ...tg.catatan] };
+      tenggatHari: tt.hari, tenggatJenis: tt.jenis, tenggatTgl: tt.tgl, tenggatCalon: tt.calon, tenggatPeriksa: tt.periksa.concat(mundur), tenggatLunak: tt.lunak, tglLain: tg.lain, catatan: [...tt.catatan, ...mundur, ...tg.catatan] };
   }
 
   const KOLOM = ['noSurat', 'tglSurat', 'perihal', 'rekanan', 'proyek', 'tingkat', 'nilaiTuntutan', 'tenggatHari', 'tenggatJenis', 'tenggatTgl'];
@@ -249,7 +313,7 @@ window.EKSTRAK = (function () {
   /** Peringatan tenggat dari semua mesin beserta semua calonnya; bacaan yang berbeda antar-mesin juga diperingatkan. */
   function gabungTenggat(baca) {
     const beda = new Set(baca.map(b => [b.isi.tenggatHari, b.isi.tenggatJenis, b.isi.tenggatTgl].join('|'))).size > 1;
-    return { periksa: [...(beda ? ['Mesin OCR membaca tenggat yang berbeda.'] : []), ...gabungCatatan(baca, b => b.isi.tenggatPeriksa)],
+    return { periksa: [...(beda ? ['Mesin OCR membaca tenggat yang berbeda.'] : []), ...gabungCatatan(baca, b => b.isi.tenggatPeriksa)], lunak: gabungCatatan(baca, b => b.isi.tenggatLunak),
       calon: gabungCatatan(baca, b => b.isi.tenggatCalon.map(c => `“${c.kutipan}”${c.lampau ? ': surat terdahulu, kronologi, atau janji' : c.takDikenali ? ': tidak dikenali' : ''}`)) };
   }
   function gabungCatatan(baca, ambilBaris) {
@@ -279,5 +343,30 @@ window.EKSTRAK = (function () {
     return nMesin > 1 && urut.length > 1 ? 'beda' : 'tunggal';
   }
 
-  return Object.freeze({ terbilang, nilai, bacaSurat, tetapkanTenggat, pungutSuara, KOLOM });
+  /* Tanda tenggat (P-0354) disimpan sebagai catatan baku di kolom verifikasi, tanpa kolom brankas baru. Netral = terisi otomatis dan belum dikonfirmasi; bukan peringatan. */
+  const TANDA = { merah: 'Tenggat perlu diperiksa', lunak: 'Tenggat belum pasti', netral: D.TANDA_NETRAL };
+  const tingkatTanda = c => Object.keys(TANDA).find(k => c.startsWith(TANDA[k] + ' ('));
+  const tandaTenggat = (waktu, tingkat, alasan) => `${TANDA[tingkat]} (${waktu})${alasan ? ': ' + alasan : ''}`;
+  const catatanVerif = v => String(v || '').split(' · ').filter(Boolean);
+  /* Tanda hanya berlaku untuk tenggat bertanggal sama, atau untuk jumlah hari yang tanggalnya diisi petugas. Tanda lain tetap catatan biasa. */
+  const tandaMilik = r => c => Boolean(tingkatTanda(c)) && (/\(\d+ hari\)/.test(c) || Boolean(r.tenggat && c.includes(`(${D.tglPanjang(r.tenggat)})`)));
+  /** Tingkat tanda yang berlaku untuk tenggat perkara ini. */
+  const statusTenggat = r => [...new Set(catatanVerif(r.verifikasi).filter(tandaMilik(r)).map(tingkatTanda))];
+  const buangTandaTenggat = r => catatanVerif(r.verifikasi).filter(c => !tandaMilik(r)(c)).join(' · ');
+  /** Semua tanda di depan, supaya tidak terpotong oleh batas panjang kolom verifikasi. */
+  function sisipTanda(verifikasi, tanda) {
+    const semua = [...new Set([...tanda, ...catatanVerif(verifikasi)])];
+    return [...semua.filter(tingkatTanda), ...semua.filter(c => !tingkatTanda(c))].join(' · ').slice(0, 4000);
+  }
+  /** Tanda dan catatan petugas dipisah supaya formulir ubah tidak bisa merusak tanda atau menelan catatan. */
+  const pisahTanda = v => ({ tanda: catatanVerif(v).filter(tingkatTanda), catatan: catatanVerif(v).filter(c => !tingkatTanda(c)).join(' · ') });
+  /** Isian formulir verifikasi yang masih sama dengan bacaan aplikasi. */
+  const terisiOtomatis = (f, isian) => (f.tenggatTgl ? f.tenggatTgl === isian.tenggatTgl : Number(f.tenggatHari) === isian.tenggatHari);
+  /** Tanda untuk tenggat yang disimpan; alasannya kalimat baku, tidak memuat kutipan surat. */
+  function tandaUntuk(f, { isian, tenggat: { periksa, lunak } }, waktu) {
+    const tanda = periksa.length ? [tandaTenggat(waktu, 'merah', periksa.join(' '))] : lunak.length ? [tandaTenggat(waktu, 'lunak', 'surat tidak menyebut jelas sejak kapan waktunya dihitung, atau memuat waktu lain')] : [];
+    return terisiOtomatis(f, isian) ? [...tanda, tandaTenggat(waktu, 'netral')] : tanda;
+  }
+
+  return Object.freeze({ terbilang, nilai, bacaSurat, tetapkanTenggat, pungutSuara, tandaTenggat, tandaUntuk, statusTenggat, buangTandaTenggat, pisahTanda, sisipTanda, KOLOM });
 })();

@@ -96,20 +96,23 @@ window.DATA = (function () {
   const kunciNo = s => teks(s).toLowerCase().replace(/[^a-z0-9]/g, '');
   /** Tambahkan surat-surat baru ke perkara: tidak ganda; tingkat naik ke yang tertinggi; tenggat mengikuti surat terbaru. -> jumlah surat baru */
   function gabungSurat(lama, surat) {
-    let n = 0;
+    const masuk = new Set();
     for (const s of surat.map(normalSatuSurat)) {
       if (!(s.tgl || s.noSurat) || lama.surat.some(x => suratSama(x, s))) continue;
-      lama.surat.push(s); n++;
+      lama.surat.push(s); masuk.add(s);
     }
-    if (!n) return 0;
+    if (!masuk.size) return 0;
     lama.surat.sort((a, b) => (a.tgl || '9999').localeCompare(b.tgl || '9999'));
     const tertinggi = lama.surat.reduce((t, s) => (peringkat(s.tingkat) > peringkat(t) ? s.tingkat : t), lama.tingkat);
     lama.tingkat = tertinggi;
     const terbaru = lama.surat.filter(s => s.tgl).slice(-1)[0];
-    if (terbaru && terbaru.tenggat && terbaru.tenggat > (lama.tenggat || '')) lama.tenggat = terbaru.tenggat;
-    return n;
+    /* Hanya dari surat yang baru masuk: surat lama di riwayat tidak boleh mengembalikan tenggat yang sudah dikoreksi petugas (P-0354). */
+    if (masuk.has(terbaru) && terbaru.tenggat && terbaru.tenggat > (lama.tenggat || '')) lama.tenggat = terbaru.tenggat;
+    return masuk.size;
   }
   const BATAS_VERIF = 4000;   // catatan selisih antarsumber bisa panjang; jangan terpotong diam-diam
+  /** Tanda netral untuk tenggat yang terisi otomatis dan belum dikonfirmasi; bukan peringatan (P-0354). */
+  const TANDA_NETRAL = 'Tenggat belum dicocokkan', tanpaTandaNetral = v => String(v || '').split(' · ').filter(c => c && !c.startsWith(TANDA_NETRAL + ' (')).join(' · ');
   /** Tambah catatan verifikasi tanpa menggandakan kalimat yang sama. */
   function tambahVerifikasi(r, catatan) {
     const ada = r.verifikasi ? r.verifikasi.split(' · ') : [];
@@ -247,7 +250,7 @@ window.DATA = (function () {
     [r => tingkatTinggi(r) && belumDitanggapi(r), 1, (n, r) => `${n}: ${r.tingkat} belum ditanggapi. Prioritaskan tanggapan; gunakan redaksi D (somasi lanjutan) bila sudah pernah ditanggapi.`],
     [r => r.posisi === 'C', 2, n => `${n}: janji bayar sebelumnya belum terpenuhi. Gunakan redaksi C; jangan menyebut janji lama sekadar estimasi.`],
     [(r, ri) => r.status === 'Eskalasi Litigasi' || ri.skor >= 15, 1, (n, r, ri) => `${n}: risiko ${ri.level.toLowerCase()} (${ri.k}×${ri.d}). Libatkan advokat korporasi bila ada gugatan, arbitrase, laporan pidana, atau ancaman PKPU/pailit (Pedoman bag. 4).`],
-    [r => !!r.verifikasi, 2, (n, r) => `${n}: PERLU VERIFIKASI — ${r.verifikasi}`],
+    [r => !!tanpaTandaNetral(r.verifikasi), 2, (n, r) => `${n}: PERLU VERIFIKASI — ${tanpaTandaNetral(r.verifikasi)}`],
     [r => !r.pic, 3, n => `${n}: belum ada PIC. Tunjuk penanggung jawab dan pejabat penandatangan berwenang (Pedoman bag. 1 butir 4).`],
   ];
   function rekomendasiSatu(r, kini) {
@@ -456,6 +459,6 @@ window.DATA = (function () {
   }
 
   return Object.freeze({ STATUS, TINGKAT, DISPOSISI, POSISI, SELESAI, normal, angka, tglSah, hariIni, selisihHari, idBaru, saldoTerbuka, aktif,
-    lewatTenggat, risiko, dampakOtomatis, kemungkinanOtomatis, ringkasan, narasi, rekomendasi, tglPanjang, rupiah, ringkas, persen,
+    lewatTenggat, risiko, dampakOtomatis, kemungkinanOtomatis, ringkasan, narasi, rekomendasi, TANDA_NETRAL, tanpaTandaNetral, tglPanjang, rupiah, ringkas, persen,
     petakanHeader, dariTabel, tebakTingkat, tglExcel, tglTeks, kunciNama, samaNama, calonPasangan, cariPasangan, selisih, isiKosong, keCSV, gabungSurat, tambahVerifikasi, peringkat, samarkan });
 })();
