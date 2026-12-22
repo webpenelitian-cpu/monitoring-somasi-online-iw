@@ -217,20 +217,35 @@ window.TAMPIL = (function () {
       <p class="baris-btn"><button type="button" class="btn" data-aksi="antrian-bersihkan">Bersihkan yang selesai</button></p>`;
   }
 
-  const LABEL_OCR = { rekanan: 'Rekanan / kreditur', noSurat: 'Nomor surat', tglSurat: 'Tanggal surat', perihal: 'Perihal', proyek: 'Proyek', tingkat: 'Tingkat', nilaiTuntutan: 'Nilai tuntutan (Rp)', tenggatHari: 'Tenggat (hari sejak diterima)' };
-  const KET_STATUS = { sepakat: 'Semua mesin sepakat', mayoritas: 'Mayoritas mesin sepakat', tunggal: 'Hanya satu mesin — periksa', beda: 'Mesin berbeda — WAJIB periksa', kosong: 'Tidak terbaca — isi manual' };
+  const LABEL_OCR = { rekanan: 'Rekanan / kreditur', noSurat: 'Nomor surat', tglSurat: 'Tanggal surat', perihal: 'Perihal', proyek: 'Proyek', tingkat: 'Tingkat', nilaiTuntutan: 'Nilai tuntutan (Rp)', tenggatHari: 'Tenggat (jumlah hari sejak diterima)', tenggatJenis: 'Jenis hari menurut surat', tenggatTgl: 'Tenggat (tanggal)' };
+  const KET_STATUS = { sepakat: 'Semua mesin sepakat', mayoritas: 'Mayoritas mesin sepakat', tunggal: 'Hanya satu mesin — periksa', beda: 'Mesin berbeda — WAJIB periksa', kosong: 'Tidak terbaca — isi manual', lain: 'Tidak terbaca di surat' };
+  const JENIS_HARI = ['', 'hari kerja', 'hari kalender', 'tidak disebut'];
+  function inputOcr(k, v) {
+    if (k === 'tingkat' || k === 'tenggatJenis') return `<select name="${k}" id="o-${k}">${opsi(k === 'tingkat' ? D.TINGKAT : JENIS_HARI, v)}</select>`;
+    const angka = k === 'nilaiTuntutan' || k === 'tenggatHari', tanggal = k === 'tglSurat' || k === 'tenggatTgl';
+    return `<input id="o-${k}" name="${k}" type="${tanggal ? 'date' : 'text'}" value="${esc(angka ? (v || '') : v)}"${angka ? ' inputmode="decimal"' : ''}>`;
+  }
+  /** Tenggat yang belum pasti dan hal lain yang perlu diperiksa petugas; jangan diam (P-0339). */
+  function peringatanOcr(s) {
+    const i = s.isian, pesan = [];
+    if (!i.tenggatHari && !i.tenggatTgl) pesan.push('<p class="ms-pesan galat" role="alert">Tenggat belum terbaca, isi manual.</p>');
+    else if (i.tenggatJenis === 'hari kerja' && !i.tenggatTgl) pesan.push('<p class="ms-pesan info" role="status">Surat menyebut hari kerja. Aplikasi tidak menghitung hari kerja; pastikan tanggalnya, lalu isi “Tenggat (tanggal)”.</p>');
+    else if (i.tenggatJenis === 'tidak disebut' && !i.tenggatTgl) pesan.push('<p class="ms-pesan info" role="status">Jenis hari (kerja atau kalender) tidak terbaca; bila “Tenggat (tanggal)” kosong, dihitung sebagai hari kalender.</p>');
+    if (i.tenggatHari && i.tenggatTgl) pesan.push('<p class="ms-pesan info" role="status">Jumlah hari dan tanggal tenggat sama-sama terbaca; yang disimpan “Tenggat (tanggal)”.</p>');
+    if (s.catatan.length) pesan.push(`<ul class="bantu">${s.catatan.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`);
+    return pesan.join('');
+  }
+  const tanggalLain = s => (s.tglLain.length ? `<small>Tanggal lain di surat (klik untuk memakai):</small>${s.tglLain.map(x => `<button type="button" class="btn" data-aksi="ocr-tgl" data-v="${esc(x.tgl)}">${esc(D.tglPanjang(x.tgl))}</button>${x.kutipan ? `<small>“${esc(x.kutipan)}”</small>` : ''}`).join('')}` : '');
   function hasilOcr(h, namaBerkas) {
     const s = h.suara;
     const kolom = window.EKSTRAK.KOLOM.map(k => {
       const v = s.isian[k], st = s.status[k], calon = s.calon[k].length > 1 ? `<small>Calon: ${s.calon[k].map(c => `${esc(k === 'nilaiTuntutan' ? D.rupiah(c.nilai) : c.nilai)} (${esc(c.mesin.join(', '))})`).join(' | ')}</small>` : '';
-      const input = k === 'tingkat' ? `<select name="${k}" id="o-${k}">${opsi(D.TINGKAT, v)}</select>`
-        : `<input id="o-${k}" name="${k}" type="${k === 'tglSurat' ? 'date' : 'text'}" value="${esc(k === 'nilaiTuntutan' ? (v || '') : v)}"${k === 'nilaiTuntutan' || k === 'tenggatHari' ? ' inputmode="decimal"' : ''}>`;
-      return `<div class="kolom-ocr"><div class="kepala"><label for="o-${k}">${esc(LABEL_OCR[k])}</label><span class="lencana ${st}">${esc(KET_STATUS[st])}${k === 'nilaiTuntutan' && s.terbilangCocok ? ' · cocok dengan terbilang' : ''}</span></div>${input}${calon}</div>`;
+      return `<div class="kolom-ocr"><div class="kepala"><label for="o-${k}">${esc(LABEL_OCR[k])}</label><span class="lencana ${st}">${esc(KET_STATUS[st])}${k === 'nilaiTuntutan' && s.terbilangCocok ? ' · cocok dengan terbilang' : ''}</span></div>${inputOcr(k, v)}${calon}${k === 'tglSurat' ? tanggalLain(s) : ''}</div>`;
     }).join('');
     return `<section class="ms-kartu"><h2 class="judul-orn">Verifikasi hasil OCR</h2>
       <p class="bantu">${esc(namaBerkas)} · ${esc(h.halaman)} halaman · jalur ${h.jalur === 'laptop' ? 'mesin laptop' : 'mesin peramban'} · SHA-256 ${esc(h.sha256.slice(0, 16))}…${h.catatan ? ' · ' + esc(h.catatan) : ''}</p>
       <div class="ocr-tata"><div class="pratinjau" id="ocr-pratinjau" aria-label="Pratinjau dokumen"></div>
-      <form class="isian-ocr" id="form-ocr" autocomplete="off">${kolom}
+      <form class="isian-ocr" id="form-ocr" autocomplete="off">${peringatanOcr(s)}${kolom}
         <label>Tanggal diterima<input type="date" name="tglTerima" value="${esc(D.hariIni())}"></label>
         <label class="cek"><input type="checkbox" id="ocr-setuju" required> Saya sudah mencocokkan setiap isian di atas dengan dokumen asli.</label>
         <div class="baris-btn"><button type="submit" class="btn utama-btn">Simpan sebagai somasi</button><button type="button" class="btn" data-aksi="ocr-batal">Batal</button></div>

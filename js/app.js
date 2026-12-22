@@ -606,11 +606,12 @@
     ev.preventDefault();
     if (!$('#ocr-setuju').checked) { alert('Centang pernyataan verifikasi terlebih dahulu.'); return; }
     const f = Object.fromEntries(new FormData($('#form-ocr')).entries()), h = st.ocr.h;
-    const tenggat = Number(f.tenggatHari) > 0 && D.tglSah(f.tglTerima) ? new Date(Date.parse(f.tglTerima + 'T00:00:00Z') + Number(f.tenggatHari) * 86400000).toISOString().slice(0, 10) : '';
-    const tidakSepakat = Object.entries(h.suara.status).filter(([, v]) => v !== 'sepakat' && v !== 'mayoritas').map(([k]) => k);
+    const tg = window.EKSTRAK.tetapkanTenggat({ hari: Number(f.tenggatHari), jenis: f.tenggatJenis, tgl: f.tenggatTgl, tglTerima: f.tglTerima });
+    if (!tg.tenggat && !confirm(`Simpan tanpa tenggat? ${tg.verifikasi}. Peringatan lewat tenggat tidak akan menyala sampai tanggalnya diisi; perkara ditandai perlu verifikasi.`)) return;
+    const tidakSepakat = Object.entries(h.suara.status).filter(([, v]) => !['sepakat', 'mayoritas', 'lain'].includes(v)).map(([k]) => k);
     const r = D.normal({ rekanan: f.rekanan, noSurat: f.noSurat, tglSurat: f.tglSurat, tglTerima: f.tglTerima, perihal: f.perihal, proyek: f.proyek, tingkat: f.tingkat,
-      nilaiTuntutan: D.angka(f.nilaiTuntutan), tenggat, sumber: `OCR ${h.jalur}: ${st.ocr.berkas.name} · sha256 ${h.sha256}`,
-      tindakLanjut: [{ tgl: f.tglTerima, uraian: 'Somasi diterima dan dicatat dari scan (OCR terverifikasi manusia)', noSurat: f.noSurat }] });
+      nilaiTuntutan: D.angka(f.nilaiTuntutan), tenggat: tg.tenggat, verifikasi: tg.verifikasi, sumber: `OCR ${h.jalur}: ${st.ocr.berkas.name} · sha256 ${h.sha256}`,
+      tindakLanjut: [{ tgl: f.tglTerima, uraian: 'Somasi diterima dan dicatat dari scan (OCR terverifikasi manusia)' + (tg.uraian ? '; ' + tg.uraian : ''), noSurat: f.noSurat }] });
     const tujuan = simpanSuratOcr(r);
     st.ocr.item.status = 'tersimpan'; st.ocr.item.idSomasi = tujuan.id; st.ocr.item.berkas = null; st.ocr.item.h = null;
     await catat(tujuan === r ? 'tambah-ocr' : 'ocr-surat-lanjutan', tujuan.id, `${r.rekanan}: ${r.tingkat} ${D.rupiah(r.nilaiTuntutan)} dari scan ${st.ocr.berkas.name}; diverifikasi ${st.oleh}; mesin: ${h.suara.mesin.join(', ')}${tidakSepakat.length ? '; dikoreksi/diperiksa manual: ' + tidakSepakat.join(', ') : ''}`);
@@ -619,12 +620,20 @@
     if (st.antrian.some(a => ['siap', 'menunggu', 'dibaca'].includes(a.status))) { tampilBerikut(); renderAntrian(); return; }
     location.hash = '#somasi/' + tujuan.id;
   }
+  /** Tenggat surat yang digabung tidak boleh hilang diam-diam: mengisi yang kosong, atau ditandai bila berbeda (P-0339). */
+  function satukanTenggat(p, r) {
+    if (!r.tenggat || p.tenggat === r.tenggat) return;
+    if (!p.tenggat) { p.tenggat = r.tenggat; return; }
+    D.tambahVerifikasi(p, `tenggat surat ${r.noSurat || 'baru'} (${D.tglPanjang(r.tenggat)}) berbeda dari tenggat tercatat (${D.tglPanjang(p.tenggat)})`);
+  }
   /** Surat hasil OCR: bila sudah ada perkara untuk utang yang sama (satu pasangan pasti), digabung sebagai surat lanjutan. */
   function simpanSuratOcr(r) {
     const p = D.cariPasangan(data().somasi, r);
     if (!p) { data().somasi.push(r); return r; }
     D.gabungSurat(p, r.surat);
     p.tindakLanjut.push(...r.tindakLanjut);
+    if (r.verifikasi) D.tambahVerifikasi(p, r.verifikasi);
+    satukanTenggat(p, r);
     if (r.nilaiTuntutan && p.nilaiTuntutan && Math.round(r.nilaiTuntutan) !== Math.round(p.nilaiTuntutan)) {
       D.tambahVerifikasi(p, `nilai surat ${r.tglSurat || 'baru'} (${D.rupiah(r.nilaiTuntutan)}) berbeda dari nilai tuntutan tercatat (${D.rupiah(p.nilaiTuntutan)})`);
     }
@@ -664,7 +673,7 @@
     'arsip-tambah': b => formArsip(b.dataset.jenis, ''), 'arsip-simpan': b => simpanArsip(b.dataset.jenis, b.dataset.id),
     'arsip-hapus': b => hapusArsip(b.dataset.jenis, b.dataset.id),
     'arsip-lagi': () => { st.batasArsip += 200; isiTabelArsip(location.hash.slice(1).split('/')[0]); },
-    cadangan, cetak: () => window.print(), 'ocr-batal': lewatiOcr,
+    cadangan, cetak: () => window.print(), 'ocr-batal': lewatiOcr, 'ocr-tgl': b => { $('#o-tglSurat').value = b.dataset.v; },
     'tandai-terverifikasi': tandaiTerverifikasi,
     // Buka/tutup nomor rekening pada tabel rincian ini saja; tidak disimpan (render ulang/kunci = tersamar lagi).
     rekening: b => {
