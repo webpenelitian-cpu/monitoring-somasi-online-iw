@@ -225,14 +225,20 @@ window.TAMPIL = (function () {
     const angka = k === 'nilaiTuntutan' || k === 'tenggatHari', tanggal = k === 'tglSurat' || k === 'tenggatTgl';
     return `<input id="o-${k}" name="${k}" type="${tanggal ? 'date' : 'text'}" value="${esc(angka ? (v || '') : v)}"${angka ? ' inputmode="decimal"' : ''}>`;
   }
+  /** Blok yang selalu tampil bila tenggat meragukan (P-0354), beserta semua waktu yang terbaca. */
+  function periksaTenggat({ periksa, calon }) {
+    if (!periksa.length) return '';
+    const daftar = calon.length ? ` Semua waktu yang terbaca:<ul>${calon.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '';
+    return `<div class="ms-pesan galat" role="alert"><b>Tenggat: periksa dengan surat.</b> ${esc(periksa.join(' '))}${daftar}</div>`;
+  }
   /** Tenggat yang belum pasti dan hal lain yang perlu diperiksa petugas; jangan diam (P-0339). */
   function peringatanOcr(s) {
-    const i = s.isian, pesan = [];
+    const i = s.isian, pesan = [periksaTenggat(s.tenggat)], catatan = s.catatan.filter(c => !pesan[0] || !(/waktu lain di surat/i.test(c) || s.tenggat.periksa.includes(c)));
     if (!i.tenggatHari && !i.tenggatTgl) pesan.push('<p class="ms-pesan galat" role="alert">Tenggat belum terbaca, isi manual.</p>');
     else if (i.tenggatJenis === 'hari kerja' && !i.tenggatTgl) pesan.push('<p class="ms-pesan info" role="status">Surat menyebut hari kerja. Aplikasi tidak menghitung hari kerja; pastikan tanggalnya, lalu isi “Tenggat (tanggal)”.</p>');
     else if (i.tenggatJenis === 'tidak disebut' && !i.tenggatTgl) pesan.push('<p class="ms-pesan info" role="status">Jenis hari (kerja atau kalender) tidak terbaca; bila “Tenggat (tanggal)” kosong, dihitung sebagai hari kalender.</p>');
     if (i.tenggatHari && i.tenggatTgl) pesan.push('<p class="ms-pesan info" role="status">Jumlah hari dan tanggal tenggat sama-sama terbaca; yang disimpan “Tenggat (tanggal)”.</p>');
-    if (s.catatan.length) pesan.push(`<ul class="bantu">${s.catatan.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`);
+    if (catatan.length) pesan.push(`<ul class="bantu">${catatan.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`);
     return pesan.join('');
   }
   const tanggalLain = s => (s.tglLain.length ? `<small>Tanggal lain di surat (klik untuk memakai):</small>${s.tglLain.map(x => `<button type="button" class="btn" data-aksi="ocr-tgl" data-v="${esc(x.tgl)}">${esc(D.tglPanjang(x.tgl))}</button>${x.kutipan ? `<small>“${esc(x.kutipan)}”</small>` : ''}`).join('')}` : '');

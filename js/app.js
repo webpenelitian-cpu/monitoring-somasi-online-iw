@@ -614,7 +614,7 @@
       tindakLanjut: [{ tgl: f.tglTerima, uraian: 'Somasi diterima dan dicatat dari scan (OCR terverifikasi manusia)' + (tg.uraian ? '; ' + tg.uraian : ''), noSurat: f.noSurat }] });
     const tujuan = simpanSuratOcr(r);
     st.ocr.item.status = 'tersimpan'; st.ocr.item.idSomasi = tujuan.id; st.ocr.item.berkas = null; st.ocr.item.h = null;
-    await catat(tujuan === r ? 'tambah-ocr' : 'ocr-surat-lanjutan', tujuan.id, `${r.rekanan}: ${r.tingkat} ${D.rupiah(r.nilaiTuntutan)} dari scan ${st.ocr.berkas.name}; diverifikasi ${st.oleh}; mesin: ${h.suara.mesin.join(', ')}${tidakSepakat.length ? '; dikoreksi/diperiksa manual: ' + tidakSepakat.join(', ') : ''}`);
+    await catat(tujuan === r ? 'tambah-ocr' : 'ocr-surat-lanjutan', tujuan.id, `${r.rekanan}: ${r.tingkat} ${D.rupiah(r.nilaiTuntutan)} dari scan ${st.ocr.berkas.name}; diverifikasi ${st.oleh}; mesin: ${h.suara.mesin.join(', ')}${h.suara.tenggat.periksa.length ? `; tenggat berperingatan (${h.suara.tenggat.calon.length} calon)` : ''}${tidakSepakat.length ? '; dikoreksi/diperiksa manual: ' + tidakSepakat.join(', ') : ''}`);
     await simpanSekarang();
     st.ocr = null; pasang($('#ocr-hasil'), '');
     if (st.antrian.some(a => ['siap', 'menunggu', 'dibaca'].includes(a.status))) { tampilBerikut(); renderAntrian(); return; }
