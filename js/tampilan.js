@@ -8,7 +8,15 @@ window.TAMPIL = (function () {
   const opsi = (daftar, pilih, label) => daftar.map(v => `<option value="${esc(v)}"${v === pilih ? ' selected' : ''}>${esc(label ? label(v) : (v || '—'))}</option>`).join('');
   const lencanaRisiko = ri => `<span class="lencana ${ri.skor >= 15 ? 'r4' : ri.skor >= 10 ? 'r3' : ri.skor >= 5 ? 'r2' : 'r1'}">${esc(ri.level)} · ${ri.k}×${ri.d}</span>`;
 
-  function kpi(s) {
+  /** Tiga kartu, bukan satu: yang merah tidak tenggelam di antara yang hanya belum dicocokkan (P-0354). */
+  function kartuVerifikasi(daftar, total) {
+    const g = daftar.map(window.EKSTRAK.golonganVerif), n = k => g.filter(x => x === k).length;
+    return `<div class="merah"><span>Periksa tenggat</span><b>${n('merah')}</b><small>dari ${total} perlu verifikasi</small></div>
+      <div class="kuning"><span>Belum pasti</span><b>${n('lunak')}</b><small>tenggat atau data lain</small></div>
+      <div><span>Belum dicocokkan</span><b>${n('netral')}</b><small>tenggat terisi otomatis</small></div>`;
+  }
+  /** kartu: pengganti kartu "Perlu verifikasi"; laporan cetak untuk manajemen tetap memakai satu kartu. */
+  function kpi(s, kartu) {
     return `<section class="kpi" aria-label="Indikator utama">
       <div><span>Somasi aktif</span><b>${s.aktif}</b><small>dari ${s.total} tercatat · ${s.selesai} selesai</small></div>
       <div class="merah"><span>Saldo terbuka (aktif)</span><b>${esc(D.ringkas(s.saldo))}</b><small>${esc(D.rupiah(s.saldo))}</small></div>
@@ -17,7 +25,7 @@ window.TAMPIL = (function () {
       <div class="merah"><span>Tingkat II / terakhir</span><b>${s.tinggi}</b><small>somasi aktif</small></div>
       <div class="merah"><span>Lewat tenggat</span><b>${s.lewat}</b><small>tanggapan belum dikirim</small></div>
       <div><span>Risiko tinggi</span><b>${s.risikoTinggi}</b><small>skor ≥ 10 (dari 25)</small></div>
-      <div class="kuning"><span>Perlu verifikasi</span><b>${s.perluVerifikasi}</b><small>data belum dipastikan</small></div>
+      ${kartu || `<div class="kuning"><span>Perlu verifikasi</span><b>${s.perluVerifikasi}</b><small>data belum dipastikan</small></div>`}
     </section>`;
   }
 
@@ -38,7 +46,7 @@ window.TAMPIL = (function () {
 
   function ringkasan(data, kini) {
     const s = D.ringkasan(data.somasi, kini);
-    return `${kpi(s)}
+    return `${kpi(s, kartuVerifikasi(data.somasi, s.perluVerifikasi))}
     <section class="ms-kartu narasi" aria-labelledby="h-ne"><h2 id="h-ne" class="judul-orn">Ringkasan eksekutif</h2>${D.narasi(data.somasi, kini).map(p => `<p>${esc(p)}</p>`).join('')}</section>
     <div class="grid-2">
       <section class="ms-kartu"><h2>Komposisi pembayaran</h2><div data-grafik="cincin"></div></section>
@@ -70,7 +78,7 @@ window.TAMPIL = (function () {
         <label>Status<select id="f-status">${opsi(['', ...D.STATUS], f.status, v => v || 'Semua')}</select></label>
         <label>Tingkat<select id="f-tingkat">${opsi(['', ...D.TINGKAT], f.tingkat, v => v || 'Semua')}</select></label>
         <label>Proyek<select id="f-proyek">${opsi(['', ...proyek], f.proyek, v => v || 'Semua')}</select></label>
-        <label>Verifikasi<select id="f-verifikasi">${opsi(['', 'perlu', 'sudah'], f.verifikasi || '', v => ({ '': 'Semua', perlu: 'Perlu verifikasi', sudah: 'Sudah terverifikasi' })[v])}</select></label></div>
+        <label>Verifikasi<select id="f-verifikasi">${opsi(['', 'perlu', 'merah', 'lunak', 'netral', 'sudah'], f.verifikasi || '', v => ({ '': 'Semua', perlu: 'Perlu verifikasi (semua)', merah: 'Periksa tenggat', lunak: 'Belum pasti', netral: 'Belum dicocokkan', sudah: 'Sudah terverifikasi' })[v])}</select></label></div>
       <div id="tabel-daftar"></div></section>`;
   }
 

@@ -259,7 +259,7 @@
     if (f.status && r.status !== f.status) return false;
     if (f.tingkat && r.tingkat !== f.tingkat) return false;
     if (f.proyek && r.proyek !== f.proyek) return false;
-    if (f.verifikasi && (f.verifikasi === 'perlu') !== !!r.verifikasi) return false;
+    if (!window.EKSTRAK.saringVerif(r, f.verifikasi)) return false;
     return !q || [r.rekanan, r.asalSurat, r.proyek, r.perihal, r.noSurat, r.noAgenda, r.pic].join(' ').toLowerCase().includes(q);
   }
   function nilaiUrut(r, k) {
